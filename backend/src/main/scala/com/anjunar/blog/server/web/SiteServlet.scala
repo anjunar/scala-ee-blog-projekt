@@ -30,7 +30,7 @@ private object NodeUrl extends js.Object:
 /** A page the server rendered: its HTML and status. */
 final case class RenderedPage(html: String, status: Int)
 
-/** The pages' module for the server (the frontend linked for Node.js): `renderPage(url, apiOrigin)` answers a promise of
+/** The pages' module for the server (the frontend linked for Node.js): `renderPage(url, apiOrigin, publicOrigin)` answers a promise of
   * `{html, status}`. It reads the API over HTTP from this very server, as the original's GraalJS renderer did; on Node.js
   * the call waits in direct style while the event loop serves the API's requests.
   */
@@ -53,7 +53,7 @@ class PageRenderer @Inject() (config: ServerConfig):
         value
       }
       val origin = s"http://127.0.0.1:${config.port}"
-      val result = Direct.await(loaded.renderPage(url, origin).asInstanceOf[js.Promise[js.Dynamic]])
+      val result = Direct.await(loaded.renderPage(url, origin, config.publicOrigin).asInstanceOf[js.Promise[js.Dynamic]])
       RenderedPage(result.html.asInstanceOf[String], result.status.asInstanceOf[Int])
     finally active -= 1
 

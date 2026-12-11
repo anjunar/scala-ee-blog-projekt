@@ -33,8 +33,8 @@ final class PostSearchForm(search: PostSearch) extends ElementComponent {
   private val fields = new PostSearchFields(search)
   private val invalid = Property(false)
 
-  override def beforeHostBinding(node: HostNode, cursor: Cursor): Unit =
-    if (Rendering.isHydrating) {
+  override def beforeHostBinding(node: HostNode): Unit =
+    if (Rendering.isHydrating(using this)) {
       // Native controls can be edited while the browser bundle is still loading.
       // Capture before bindings write defaults; restore through the model after claims finish.
       val element = DomNodes.raw(node).asInstanceOf[dom.Element]
@@ -49,13 +49,13 @@ final class PostSearchForm(search: PostSearch) extends ElementComponent {
           case select: dom.HTMLSelectElement => property -> select.value
         }
       }
-      Rendering.afterHydration(pending.foreach((property, value) => property.set(value)))
+      Rendering.afterHydration(pending.foreach((property, value) => property.set(value)))(using this)
     }
 
   override def compose(): Unit = {
     import com.anjunar.scalaee.ui.html.AttributeDsl.{setAttribute as attr}
     LanguageNavigation.protect(fields.query, fields.status, fields.sort, fields.limit) {
-      fields.query.isDirty || fields.status.isDirty || fields.sort.isDirty || fields.limit.isDirty
+      fields.changed
     }(using this)
     render(this) {
       classes = "post-search"
@@ -67,8 +67,8 @@ final class PostSearchForm(search: PostSearch) extends ElementComponent {
           event.preventDefault()
           invalid.set(false)
           val bindings = mountedForm.validateBindings()
-          val errors = mountedForm.validate()
-          if (bindings.nonEmpty || errors.nonEmpty) invalid.set(true)
+          val valid = mountedForm.validate()
+          if (bindings.nonEmpty || !valid) invalid.set(true)
           else {
             try Router.navigate(fields.submitted(search.editorial).url)
             catch { case _: HttpFailure => invalid.set(true) }
@@ -85,7 +85,7 @@ final class PostSearchForm(search: PostSearch) extends ElementComponent {
             inputType = "search"
             attr("maxlength", "100")
             attr("aria-describedby", "search-help search-errors")
-            attr("aria-invalid", fieldInput.invalid.map(_.toString))
+            fieldInput.own(fieldInput.invalid.observe(value => attr("aria-invalid", value.toString)))
           }
           paragraph {
             id = "search-help"
@@ -95,7 +95,7 @@ final class PostSearchForm(search: PostSearch) extends ElementComponent {
           paragraph {
             id = "search-errors"
             classes = "field-error"
-            text(control.errors.map((values: js.Array[String]) => values.mkString(", "))) {}
+            text(control.messages.map(_.mkString(", "))) {}
           }
         }
         if (search.editorial) {

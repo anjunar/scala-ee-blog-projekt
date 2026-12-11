@@ -1,6 +1,6 @@
 package com.anjunar.blog.server
 
-import com.anjunar.blog.model.Linked
+import com.anjunar.blog.model.{Linked, ReadOnlyMembers}
 import com.anjunar.scalaee.annotation.Priority
 import com.anjunar.scalaee.cdi.context.{ApplicationScoped, RequestScoped}
 import com.anjunar.scalaee.cdi.inject.{Inject, Produces, Singleton, Typed}
@@ -34,7 +34,9 @@ object BlogJson:
   val inputRules: InputRules = InputRules.strict.copy(notAccepted = false, readOnly = false)
 
   def configure(builder: JsonMapper.Builder): JsonMapper.Builder =
-    OrmJson.configure(builder.binding(BindingMode.Annotated).javaTime().bind[Linked](_.ignoreOnInput(_.links)))
+    OrmJson.configure(
+      ReadOnlyMembers.configure(builder.binding(BindingMode.Annotated).javaTime().bind[Linked](_.ignoreOnInput(_.links)))
+    )
 
 @Singleton
 class BlogJsonCustomizer extends JsonMapperCustomizer:

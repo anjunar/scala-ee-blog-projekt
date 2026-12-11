@@ -3,7 +3,7 @@ package com.anjunar.blog.model
 import java.time.Instant
 import java.util.UUID
 
-import com.anjunar.scalaee.json.mapper.annotation.{JsonIgnore, JsonProperty}
+import com.anjunar.scalaee.json.mapper.annotation.JsonProperty
 import com.anjunar.scalaee.orm.{Column, Required, Root, SchemaId, Table, Unique}
 import com.anjunar.scalaee.property.Property
 import com.anjunar.scalaee.validation.constraints.{NotBlank, Size}
@@ -16,7 +16,6 @@ import com.anjunar.scalaee.validation.constraints.{NotBlank, Size}
 class Media extends Root:
 
   @JsonProperty
-  @JsonIgnore(output = false)
   @NotBlank
   @Size(max = 80)
   @Column(length = 80)
@@ -24,30 +23,25 @@ class Media extends Root:
   val name = Property[String]("")
 
   @JsonProperty
-  @JsonIgnore(output = false)
   @NotBlank
   @Column("content_type", length = 32)
   @SchemaId("ad181004")
   val contentType = Property[String]("")
 
   @JsonProperty
-  @JsonIgnore(output = false)
   @SchemaId("ad181005")
   val width = Property[Int](0)
 
   @JsonProperty
-  @JsonIgnore(output = false)
   @SchemaId("ad181006")
   val height = Property[Int](0)
 
   @JsonProperty
-  @JsonIgnore(output = false)
   @Column("byte_size")
   @SchemaId("ad181007")
   val byteSize = Property[Long](0L)
 
   @JsonProperty
-  @JsonIgnore(output = false)
   @Column("created_at")
   @SchemaId("ad181008")
   val createdAt = Property[Instant](Instant.EPOCH)

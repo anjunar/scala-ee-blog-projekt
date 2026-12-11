@@ -1,22 +1,16 @@
 package com.anjunar.blog.frontend
 
-import com.anjunar.blog.frontend.HttpJson.Response
-import org.scalajs.dom
-import com.anjunar.scalaee.property.Property
-import com.anjunar.scalaee.json.mapper.JsonMapper
-import com.anjunar.scalaee.reflection.TypeToken
+import com.anjunar.scalaee.json.mapper.annotation.JsonProperty
+import com.anjunar.scalaee.reflection.annotation.reflect
 
-import scala.concurrent.{ExecutionContext, Future}
-import scala.scalajs.js
-import scala.scalajs.js.URIUtils.{decodeURIComponent, encodeURIComponent}
-import scala.util.control.NonFatal
-
-// This describes one public HTTP response, not another copy of the entity model.
-final class PageSnapshot(
-  var format: Int = 1,
-  var url: String = "",
-  var request: String = "",
-  var status: Int = 0,
-  var contentType: String = "",
-  var body: String = ""
+/** The one public answer a server render used, embedded in the page, so that the browser hydrates the same page from it
+  * instead of asking again. `status` 200 carries the answer's JSON in `body`; another status is a failed call.
+  */
+@reflect
+final case class PageSnapshot(
+    @JsonProperty format: Int = 1,
+    @JsonProperty url: String = "",
+    @JsonProperty request: String = "",
+    @JsonProperty status: Int = 0,
+    @JsonProperty body: String = ""
 )

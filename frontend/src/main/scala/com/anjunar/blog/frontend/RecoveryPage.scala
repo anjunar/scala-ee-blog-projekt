@@ -21,12 +21,12 @@ import scala.concurrent.ExecutionContext
 import com.anjunar.scalaee.ui.html.ElementComponent
 import com.anjunar.scalaee.property.Subscription
 
-final class RecoveryPage(endpoint: String, token: Option[String], accounts: AccountService)(using ExecutionContext)
+final class RecoveryPage(endpoint: String, token: Option[String], api: BlogApi)(using ExecutionContext)
     extends ElementComponent {
   val tagName = "section"
   private val choosingPassword = endpoint == "confirm" || endpoint == "reset-password"
   private val registering = endpoint == "register" || endpoint == "confirm"
-  private val actions = new RecoveryActions(endpoint, token, accounts)
+  private val actions = new RecoveryActions(endpoint, token, api)
 
   override def compose(): Unit = {
     own(Subscription.onClose { actions.dispose() })

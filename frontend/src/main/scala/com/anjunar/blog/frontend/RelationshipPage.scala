@@ -1,5 +1,6 @@
 package com.anjunar.blog.frontend
 
+import com.anjunar.blog.model.BlogTag
 import org.scalajs.dom
 import com.anjunar.scalaee.ui.component.AbstractComponent
 import com.anjunar.scalaee.ui.html.AttributeDsl
@@ -16,7 +17,6 @@ import com.anjunar.scalaee.ui.html.Label.label
 import com.anjunar.scalaee.ui.html.Paragraph.paragraph
 import com.anjunar.scalaee.ui.html.TextComponent.text
 import com.anjunar.scalaee.ui.statement.foreach
-import com.anjunar.scalaee.ui.forms.ErrorResponse
 import com.anjunar.scalaee.ui.forms.Form.{form, editable, editable_=}
 import com.anjunar.scalaee.ui.forms.Input.input
 import com.anjunar.scalaee.ui.router.RouterLink.routerLink
@@ -26,10 +26,10 @@ import scala.scalajs.js
 import com.anjunar.scalaee.ui.html.ElementComponent
 import com.anjunar.scalaee.property.Subscription
 
-final class RelationshipPage(initial: CatalogData, service: CatalogService)(using ExecutionContext)
+final class RelationshipPage(initial: CatalogData, api: BlogApi)(using ExecutionContext)
     extends ElementComponent {
   val tagName = "section"
-  private val catalog = new CatalogState(initial, service)
+  private val catalog = new CatalogState(initial, api)
 
   override def compose(): Unit = {
     own(Subscription.onClose { catalog.dispose() })
@@ -43,17 +43,15 @@ final class RelationshipPage(initial: CatalogData, service: CatalogService)(usin
       paragraph {
         text(i18n"Only active administrators can be selected as authors. Existing posts keep their attribution.") {}
       }
-      foreach(catalog.authors) { row => child(new AuthorEditor(row, service, catalog.recordAuthor)) {} }
+      foreach(catalog.authors) { row => child(new AuthorEditor(row, api, catalog.recordAuthor)) {} }
       when(catalog.nextAuthors.map(_.nonEmpty)) {
         button(i18n"Load more authors") {
           buttonType("button"); disabled = catalog.busy; onClick(_ => catalog.moreAuthors())
         }
       }
       heading(2) { text(i18n"Tags") {} }
-      catalog.createTag.foreach { link =>
-        child(new TagEditor(new BlogTagData(new BlogTag(), Seq(link)), service, catalog.recordTag)) {}
-      }
-      foreach(catalog.tags) { row => child(new TagEditor(row, service, catalog.recordTag)) {} }
+      if (catalog.createTag.nonEmpty) child(new TagEditor(new BlogTag(), api, catalog.recordTag)) {}
+      foreach(catalog.tags) { row => child(new TagEditor(row, api, catalog.recordTag)) {} }
       when(catalog.nextTags.map(_.nonEmpty)) {
         button(i18n"Load more tags") { buttonType("button"); disabled = catalog.busy; onClick(_ => catalog.moreTags()) }
       }

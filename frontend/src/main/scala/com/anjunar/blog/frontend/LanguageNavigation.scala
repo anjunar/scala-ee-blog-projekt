@@ -21,7 +21,7 @@ final class LanguageNavigation {
     val subscriptions = states.map(_.onChange((_, _) => update()))
     update()
     Subscription.onClose {
-      subscriptions.foreach(_.dispose())
+      subscriptions.foreach(_.close())
       active.remove(key)
       blockedValue.set(active.nonEmpty)
     }

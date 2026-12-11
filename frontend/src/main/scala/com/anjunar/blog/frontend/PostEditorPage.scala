@@ -1,104 +1,98 @@
 package com.anjunar.blog.frontend
 
-import org.scalajs.dom
-import com.anjunar.scalaee.ui.component.AbstractComponent
-import com.anjunar.scalaee.ui.html.AttributeDsl.*
-import com.anjunar.scalaee.ui.html.ClassDsl.classes
+import com.anjunar.blog.model.{Account, AuthorSummary, BlogPost, ContentFormat}
+import com.anjunar.scalaee.orm.Ref
+import com.anjunar.scalaee.property.{Property, Subscription, computed}
+import com.anjunar.scalaee.ui.browser.Rendering
 import com.anjunar.scalaee.ui.dsl.DslLayer.{child, render}
-import com.anjunar.scalaee.ui.html.EventDsl.{on, onClick}
-import com.anjunar.scalaee.ui.i18n.{I18nRuntime, i18n}
+import com.anjunar.scalaee.ui.forms.ComboBox
+import com.anjunar.scalaee.ui.forms.ComboBox.comboBox
+import com.anjunar.scalaee.ui.forms.Form.form
+import com.anjunar.scalaee.ui.forms.Input.input
+import com.anjunar.scalaee.ui.forms.ServerViolation
+import com.anjunar.scalaee.ui.forms.TextAreaInput.textAreaInput
+import com.anjunar.scalaee.ui.html.AttributeDsl.*
 import com.anjunar.scalaee.ui.html.Button.{button, buttonType, disabled, disabled_=}
-import com.anjunar.scalaee.ui.statement.when
+import com.anjunar.scalaee.ui.html.ClassDsl.classes
 import com.anjunar.scalaee.ui.html.Div.div
+import com.anjunar.scalaee.ui.html.ElementComponent
+import com.anjunar.scalaee.ui.html.EventDsl.{on, onClick}
 import com.anjunar.scalaee.ui.html.Heading.heading
 import com.anjunar.scalaee.ui.html.Image
 import com.anjunar.scalaee.ui.html.Label.label
 import com.anjunar.scalaee.ui.html.Paragraph.paragraph
 import com.anjunar.scalaee.ui.html.TextComponent.text
-import com.anjunar.scalaee.property.Property
+import com.anjunar.scalaee.ui.i18n.{I18nRuntime, i18n}
+import com.anjunar.scalaee.ui.router.Router
+import com.anjunar.scalaee.ui.router.RouterLink.routerLink
+import com.anjunar.scalaee.ui.statement.when
 import ember.editor.control.Editor.*
 import ember.editor.control.MediaUploadStatus
 import ember.editor.control.plugins.*
-import com.anjunar.scalaee.ui.forms.{ComboBox, ErrorResponse}
-import com.anjunar.scalaee.ui.forms.ComboBox.comboBox
-import com.anjunar.scalaee.ui.forms.Form.form
-import com.anjunar.scalaee.ui.forms.Input.input
-import com.anjunar.scalaee.ui.forms.TextAreaInput.textAreaInput
-import com.anjunar.scalaee.ui.router.Router
-import com.anjunar.scalaee.ui.router.RouterLink.routerLink
-
+import java.util.UUID
+import org.scalajs.dom
 import scala.concurrent.ExecutionContext
-import scala.scalajs.js
-import com.anjunar.scalaee.ui.browser.Rendering
-import com.anjunar.scalaee.ui.html.ElementComponent
-import com.anjunar.scalaee.property.Subscription
 
-final class PostEditorPage(
-  initial: BlogPostData,
-  service: EditorialService,
-  initialCatalog: Option[CatalogData] = None,
-  catalogService: CatalogService = null,
-  mediaService: MediaService = null
-)(using ExecutionContext) extends ElementComponent {
+/** Writing a post: its texts, its cover, its author and tags. The form's model is the post itself, as the server's
+  * resource reads and writes it.
+  */
+final class PostEditorPage(initial: BlogPost, api: BlogApi, initialCatalog: Option[CatalogData] = None)(using
+    ExecutionContext
+) extends ElementComponent {
   import SaveNotice.*
 
   val tagName = "section"
-  private val wasNew = initial.data.id.get.isEmpty
-  private val actions = new PostEditorActions(initial, service.save)
-  private val post = actions.post
-  private val openingSnapshot = post.snapshot
+  private val wasNew         = initial.version.get < 0
+  private val actions        = new PostEditorActions(initial, api)
+  private val post           = actions.post
   private val embeddedUpload = Property(MediaUploadStatus())
-  private val sourceMode = Property(false)
-  private val catalog = initialCatalog.map(new CatalogState(_, catalogService))
-  private val uploads = Option(mediaService).map(service => new MediaUploadActions(post, service.upload))
+  private val sourceMode     = Property(false)
+  private val catalog        = initialCatalog.map(new CatalogState(_, api))
+  private val upload         = new MediaUploadActions(post, api)
+
+  actions.onSaved(saved => upload.saved(saved.cover))
+
+  private def fieldErrors(name: String) =
+    actions.violations.map(_.filter(_.path == Seq(name)).map(_.message).mkString(", "))
+
+  /** An author the post names by its summary only, where the loaded page does not contain them. */
+  private def authorStub(summary: AuthorSummary): Account = {
+    val account = new Account
+    account.id.set(UUID.fromString(summary.id))
+    account.displayName.set(summary.displayName)
+    account
+  }
 
   override def compose(): Unit = {
     import com.anjunar.scalaee.ui.html.AttributeDsl.{setAttribute as attr}
     own(Subscription.onClose { actions.dispose() })
-    LanguageNavigation.protect((post.editableFields ++ Seq(
-      post.id,
-      post.author,
-      post.tags,
-      post.coverImage,
-      actions.busy,
-      actions.dirty,
-      embeddedUpload
-    ) ++ uploads.toSeq.map(_.busy))*) {
-      actions.busy.get || embeddedUpload.get.pending > 0 || uploads.exists(_.busy.get) ||
-      (if (post.id.get.isEmpty) post.snapshot != openingSnapshot else post.isDirty)
-    }(using this)
-    uploads.foreach(value => own(Subscription.onClose { value.dispose() }))
+    own(Subscription.onClose { upload.dispose() })
     catalog.foreach(value => own(Subscription.onClose { value.dispose() }))
+    LanguageNavigation.protect(actions.busy, actions.dirty, embeddedUpload, upload.busy) {
+      actions.busy.get || embeddedUpload.get.pending > 0 || upload.busy.get || actions.dirty.get
+    }(using this)
     render(this) {
       classes = "post-editor"
       paragraph { classes = "eyebrow"; text(i18n"Editorial") {} }
       heading(1) {
-        text(post.id.map(value =>
-          if (value.isEmpty) i18n"New post" else i18n"Edit post"
-        )) {}
+        text(post.version.map(value => if (value < 0) i18n"New post" else i18n"Edit post")) {}
       }
       paragraph { text(i18n"Save your text here. Publication is managed from the preview.") {} }
       form(post) { mountedForm ?=>
         classes = "post-form"
         attr("novalidate", "")
-        mountedForm.own(actions.errors.observe(values =>
-          mountedForm.setErrorResponses(values.map(value => ErrorResponse(value.message, value.path)))
-        ))
+        mountedForm.own(actions.violations.observe(values => mountedForm.setServerViolations(values)))
         on("submit") { event =>
           event.preventDefault()
-          if (
-            !actions.busy.get && !actions.blocked.get && !uploads.exists(_.busy.get) && embeddedUpload.get.pending == 0
-          ) {
+          if (!actions.busy.get && !actions.blocked.get && !upload.busy.get && embeddedUpload.get.pending == 0) {
             mountedForm.clearErrors()
             actions.generalError.set("")
-            val bindings = mountedForm.validateBindings()
-            val validation = mountedForm.validate()
-            if (bindings.nonEmpty) actions.notice.set(BindingFailed)
-            else if (validation.nonEmpty) actions.notice.set(Invalid)
-            else if (post.coverImage.get != null && Option(post.coverAlt.get).forall(_.isBlank)) {
-              mountedForm.setErrorResponses(Seq(ErrorResponse(
+            if (mountedForm.validateBindings().nonEmpty) actions.notice.set(BindingFailed)
+            else if (!mountedForm.validate()) actions.notice.set(Invalid)
+            else if (post.coverImage.get.id.nonEmpty && post.coverAlt.get.forall(_.isBlank)) {
+              mountedForm.setServerViolations(Seq(ServerViolation.of(
                 I18nRuntime.require.resolveNow(i18n"Describe the cover image."),
-                Seq("coverAlt")
+                "coverAlt"
               )))
               actions.notice.set(Invalid)
             } else actions.save(() => {
@@ -112,13 +106,11 @@ final class PostEditorPage(
           val control = input(_.title) { fieldInput ?=>
             id = "post-title"
             attr("aria-describedby", "post-title-errors")
-            fieldInput.own(fieldInput.invalid.observe(value =>
-              attr("aria-invalid", value.toString)
-            ))
+            fieldInput.own(fieldInput.invalid.observe(value => attr("aria-invalid", value.toString)))
           }
           paragraph {
             id = "post-title-errors"; classes = "field-error";
-            text(control.errors.map((values: js.Array[String]) => values.mkString(", "))) {}
+            text(control.messages.map(_.mkString(", "))) {}
           }
         }
         div {
@@ -128,9 +120,7 @@ final class PostEditorPage(
             id = "post-slug"
             spellCheck = false
             attr("aria-describedby", "post-slug-help post-slug-errors")
-            fieldInput.own(fieldInput.invalid.observe(value =>
-              attr("aria-invalid", value.toString)
-            ))
+            fieldInput.own(fieldInput.invalid.observe(value => attr("aria-invalid", value.toString)))
           }
           paragraph {
             id = "post-slug-help"; classes = "field-help";
@@ -138,7 +128,7 @@ final class PostEditorPage(
           }
           paragraph {
             id = "post-slug-errors"; classes = "field-error";
-            text(control.errors.map((values: js.Array[String]) => values.mkString(", "))) {}
+            text(control.messages.map(_.mkString(", "))) {}
           }
         }
         div {
@@ -148,9 +138,7 @@ final class PostEditorPage(
             id = "post-summary"
             attr("rows", "3")
             attr("aria-describedby", "post-summary-help post-summary-errors")
-            fieldInput.own(fieldInput.invalid.observe(value =>
-              attr("aria-invalid", value.toString)
-            ))
+            fieldInput.own(fieldInput.invalid.observe(value => attr("aria-invalid", value.toString)))
           }
           paragraph {
             id = "post-summary-help"; classes = "field-help";
@@ -158,21 +146,19 @@ final class PostEditorPage(
           }
           paragraph {
             id = "post-summary-errors"; classes = "field-error";
-            text(control.errors.map((values: js.Array[String]) => values.mkString(", "))) {}
+            text(control.messages.map(_.mkString(", "))) {}
           }
         }
         div {
           classes = "post-field"
-          when(post.contentFormat.map(_ != "MARKDOWN")) {
+          when(post.contentFormat.map(_ != ContentFormat.MARKDOWN)) {
             label { attr("for", "post-content"); text(i18n"Content") {} }
             val control = textAreaInput(_.content) { fieldInput ?=>
               id = "post-content"
               classes = "post-content-input"
               attr("rows", "12")
               attr("aria-describedby", "post-content-help post-content-errors")
-              fieldInput.own(fieldInput.invalid.observe(value =>
-                attr("aria-invalid", value.toString)
-              ))
+              fieldInput.own(fieldInput.invalid.observe(value => attr("aria-invalid", value.toString)))
             }
             paragraph {
               id = "post-content-help"; classes = "field-help";
@@ -185,19 +171,17 @@ final class PostEditorPage(
               disabled = actions.busy
               onClick { _ =>
                 post.content.set(PostMarkdown.fromPlainText(post.content.get))
-                post.contentFormat.set("MARKDOWN")
+                post.contentFormat.set(ContentFormat.MARKDOWN)
               }
             }
             paragraph {
               id = "post-content-errors"; classes = "field-error";
-              text(control.errors.map((values: js.Array[String]) => values.mkString(", "))) {}
+              text(control.messages.map(_.mkString(", "))) {}
             }
           }
-          when(post.contentFormat.map(_ == "MARKDOWN")) {
+          when(post.contentFormat.map(_ == ContentFormat.MARKDOWN)) {
             paragraph { id = "post-content-label"; text(i18n"Content") {} }
-            button(sourceMode.map(source =>
-              if (source) i18n"Visual editor" else i18n"Edit Markdown"
-            )) {
+            button(sourceMode.map(source => if (source) i18n"Visual editor" else i18n"Edit Markdown")) {
               buttonType("button")
               disabled = embeddedUpload.map(_.pending > 0)
               onClick(_ => sourceMode.set(!sourceMode.get))
@@ -208,7 +192,7 @@ final class PostEditorPage(
               showModeActions = false
               markdownMode = sourceMode
               mediaUrlPolicy = PostMarkdown.mediaPolicy
-              Option(mediaService).foreach(service => mediaUploader = PostMarkdown.uploader(service))
+              mediaUploader = PostMarkdown.uploader(api)
               onMediaStatus = status => embeddedUpload.set(status)
               basePlugin()
               headingPlugin()
@@ -216,9 +200,7 @@ final class PostEditorPage(
               linkPlugin()
               imagePlugin()
               codePlugin()
-              document.own(document.invalid.observe(value =>
-                attr("aria-invalid", value.toString)
-              ))
+              document.own(document.invalid.observe(value => attr("aria-invalid", value.toString)))
             }
             paragraph {
               id = "post-content-help"; classes = "field-help";
@@ -228,93 +210,99 @@ final class PostEditorPage(
             }
             paragraph {
               id = "post-content-errors"; classes = "field-error";
-              text(control.errors.map((values: js.Array[String]) => values.mkString(", "))) {}
+              text(control.messages.map(_.mkString(", "))) {}
             }
           }
         }
-        uploads.foreach { upload =>
-          div {
-            classes = "post-field post-cover-field"
-            label { attr("for", "post-cover-file"); text(i18n"Cover image") {} }
-            child(new ImageFileInput(
-              upload.busy.flatMap(busy => actions.blocked.map(blocked => busy || blocked)),
-              upload.upload
-            )) {}
+        div {
+          classes = "post-field post-cover-field"
+          label { attr("for", "post-cover-file"); text(i18n"Cover image") {} }
+          child(new ImageFileInput(computed { upload.busy() || actions.blocked() }, upload.upload)) {}
+          paragraph {
+            id = "post-cover-help"; classes = "field-help";
+            text(
+              i18n"JPEG or PNG, up to 5 MiB and 12 megapixels. Upload first, then save the post to keep this image."
+            ) {}
+          }
+          when(upload.busy) { paragraph { role = "status"; text(i18n"Uploading image…") {} } }
+          when(upload.error.map(_.nonEmpty)) {
             paragraph {
-              id = "post-cover-help"; classes = "field-help";
-              text(
-                i18n"JPEG or PNG, up to 5 MiB and 12 megapixels. Upload first, then save the post to keep this image."
-              ) {}
+              role = "alert"
+              text(upload.error.map(status =>
+                status match {
+                  case Some(413)             => i18n"The image is too large. Choose a smaller file."
+                  case Some(415)             => i18n"Choose a JPEG or PNG image."
+                  case Some(400)             => i18n"The image could not be decoded. Check its format and dimensions."
+                  case Some(401) | Some(403) => i18n"Sign in with permission to upload images."
+                  case Some(429)             => i18n"The server is processing other images. Try again shortly."
+                  case _                     => i18n"The upload could not be confirmed. Your post has not changed."
+                }
+              )) {}
             }
-            when(upload.busy) { paragraph { role = "status"; text(i18n"Uploading image…") {} } }
-            when(upload.error.map(_.nonEmpty)) {
-              paragraph {
-                role = "alert"
-                text(upload.error.map(status =>
-                  status match {
-                    case Some(413)             => i18n"The image is too large. Choose a smaller file."
-                    case Some(415)             => i18n"Choose a JPEG or PNG image."
-                    case Some(400)             => i18n"The image could not be decoded. Check its format and dimensions."
-                    case Some(401) | Some(403) => i18n"Sign in with permission to upload images."
-                    case Some(429)             => i18n"The server is processing other images. Try again shortly."
-                    case _                     => i18n"The upload could not be confirmed. Your post has not changed."
-                  }
-                )) {}
-              }
+          }
+          when(upload.preview.map(_.nonEmpty)) {
+            Image.image {
+              classes = "cover-preview"
+              Image.src = upload.preview.map(_.map(_.source).getOrElse(""))
+              Image.alt = post.coverAlt.map(_.getOrElse(""))
             }
-            when(post.coverImage.map(_ != null)) {
-              Image.image {
-                classes = "cover-preview"
-                Image.src = post.coverImage.map(value => if (value == null) "" else value.source)
-                Image.alt = post.coverAlt.map(value => Option(value).getOrElse(""))
-              }
-            }
-            when(post.coverImage.map(_ != null).flatMap(selected => upload.busy.map(busy => selected || busy))) {
-              button(i18n"Remove cover image") { buttonType("button"); onClick(_ => upload.clear()) }
-            }
-            paragraph {
-              id = "post-cover-errors"; classes = "field-error"
-              text(actions.errors.map(_.filter(_.path == Seq("coverImage")).map(_.message).mkString(", "))) {}
-            }
-            label { attr("for", "post-cover-alt"); text(i18n"Image description") {} }
-            val description = input(_.coverAlt) { fieldInput ?=>
-              id = "post-cover-alt"
-              attr("aria-describedby", "post-cover-alt-help post-cover-alt-errors")
-              fieldInput.own(fieldInput.invalid.observe(value =>
-                attr("aria-invalid", value.toString)
-              ))
-            }
-            paragraph {
-              id = "post-cover-alt-help"; classes = "field-help";
-              text(i18n"Describe what the image adds to the post. Required when an image is selected.") {}
-            }
-            paragraph {
-              id = "post-cover-alt-errors"; classes = "field-error";
-              text(description.errors.map((values: js.Array[String]) => values.mkString(", "))) {}
-            }
+          }
+          when(computed { upload.preview().nonEmpty || upload.busy() }) {
+            button(i18n"Remove cover image") { buttonType("button"); onClick(_ => upload.clear()) }
+          }
+          paragraph {
+            id = "post-cover-errors"; classes = "field-error"
+            text(fieldErrors("coverImage")) {}
+          }
+          label { attr("for", "post-cover-alt"); text(i18n"Image description") {} }
+          val description = input(_.coverAlt) { fieldInput ?=>
+            id = "post-cover-alt"
+            attr("aria-describedby", "post-cover-alt-help post-cover-alt-errors")
+            fieldInput.own(fieldInput.invalid.observe(value => attr("aria-invalid", value.toString)))
+          }
+          paragraph {
+            id = "post-cover-alt-help"; classes = "field-help";
+            text(i18n"Describe what the image adds to the post. Required when an image is selected.") {}
+          }
+          paragraph {
+            id = "post-cover-alt-errors"; classes = "field-error";
+            text(description.messages.map(_.mkString(", "))) {}
           }
         }
         catalog.foreach { options =>
           div {
             classes = "post-field"
             label { id = "post-author-label"; text(i18n"Author") {} }
-            val control = comboBox[Account]("author") { choice ?=>
+            comboBox[Account]("author-choices", standalone = true) { choice ?=>
               id = "post-author"
               ariaLabelledBy = "post-author-label"
               attr("aria-describedby", "post-author-help post-author-errors")
               ComboBox.converter = (account: Account) =>
-                Option(account.displayName.get).filter(_.nonEmpty)
+                account.displayName.get.filter(_.nonEmpty)
                   .getOrElse(I18nRuntime.require.resolveNow(i18n"Unnamed author"))
               ComboBox.identityBy = (account: Account) => account.id.get
-              ComboBox.placeholder = i18n"Choose an author"
-              choice.own(options.authors.observe { rows =>
-                ComboBox.items[Account].setAll(rows.map { row =>
-                  Option(post.author.get).filter(_.id.get == row.data.id.get).getOrElse(row.data)
-                })
-              })
-              choice.own(choice.invalid.observe(value =>
-                attr("aria-invalid", value.toString)
+              choice.placeholder(I18nRuntime.require(using choice).resolveNow(i18n"Choose an author"))
+              var syncing = false
+              def show(): Unit = {
+                val authorId = post.author.get.id
+                val loaded   = options.authors.snapshot
+                val missing  = post.writer.filter(w => authorId.exists(_.toString == w.id) && !loaded.exists(_.id.get.toString == w.id))
+                val items    = loaded ++ missing.map(authorStub)
+                syncing = true
+                try {
+                  ComboBox.items[Account].setAll(items)
+                  // The selection, not the value: the box sets its value from the selection once it is composed.
+                  ComboBox.selection[Account].setAll(items.find(account => authorId.contains(account.id.get)).toSeq)
+                } finally syncing = false
+              }
+              choice.own(options.authors.onChange(_ => show()))
+              choice.own(post.author.onChange((_, next) =>
+                if (!syncing && Option(choice.value.get).map(_.id.get) != next.id) show()
               ))
+              choice.own(choice.value.onChange((_, account) =>
+                if (!syncing) post.author.set(Option(account).fold(Ref.empty[Account])(Ref.of))
+              ))
+              show()
             }
             paragraph {
               id = "post-author-help"; classes = "field-help";
@@ -322,9 +310,9 @@ final class PostEditorPage(
             }
             paragraph {
               id = "post-author-errors"; classes = "field-error";
-              text(control.errors.map((values: js.Array[String]) => values.mkString(", "))) {}
+              text(fieldErrors("author")) {}
             }
-            button(i18n"Clear author") { buttonType("button"); onClick(_ => post.author.set(null)) }
+            button(i18n"Clear author") { buttonType("button"); onClick(_ => post.author.set(Ref.empty)) }
             when(options.nextAuthors.map(_.nonEmpty)) {
               button(i18n"Load more authors") {
                 buttonType("button"); disabled = options.busy; onClick(_ => options.moreAuthors())
@@ -334,14 +322,14 @@ final class PostEditorPage(
           div {
             classes = "post-field"
             label { id = "post-tags-label"; text(i18n"Tags") {} }
-            val control = child(new TagSelection(options.tags.map(_.map(_.data)))) {}
+            child(new TagSelection(computed { options.tags().snapshot }, post.tags, post.tagSummaries)) {}
             paragraph {
               id = "post-tags-help"; classes = "field-help";
               text(i18n"Choose up to 20 shared tags. Removing a selection keeps the tag available to other posts.") {}
             }
             paragraph {
               id = "post-tags-errors"; classes = "field-error";
-              text(control.errors.map((values: js.Array[String]) => values.mkString(", "))) {}
+              text(fieldErrors("tags")) {}
             }
             button(i18n"Clear tags") { buttonType("button"); onClick(_ => post.tags.clear()) }
             when(options.nextTags.map(_.nonEmpty)) {
@@ -378,16 +366,9 @@ final class PostEditorPage(
           classes = "editorial-controls"
           button(i18n"Save post") {
             buttonType("submit")
-            disabled = actions.busy.flatMap(busy =>
-              actions.blocked.flatMap(blocked =>
-                embeddedUpload.flatMap(status =>
-                  uploads.map(_.busy.map(uploading =>
-                    busy || blocked || uploading || status.pending > 0
-                  ))
-                    .getOrElse(Property(busy || blocked || status.pending > 0))
-                )
-              )
-            )
+            disabled = computed {
+              actions.busy() || actions.blocked() || upload.busy() || embeddedUpload().pending > 0
+            }
           }
           when(actions.busy) { paragraph { role = "status"; text(i18n"Saving… You can keep writing.") {} } }
           when(actions.notice.map(value => value == Saved || value == NewerEdits)) {
@@ -402,7 +383,7 @@ final class PostEditorPage(
       }
       div {
         classes = "editorial-controls"
-        when(post.id.map(_.nonEmpty)) {
+        when(post.version.map(_ >= 0)) {
           routerLink(s"/editorial/posts/${post.id.get}") { text(i18n"Open preview") {} }
           when(actions.blocked) {
             button(i18n"Discard my edits and reload") {

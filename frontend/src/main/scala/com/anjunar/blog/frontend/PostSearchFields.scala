@@ -24,16 +24,21 @@ import com.anjunar.scalaee.validation.constraints.Size
 import com.anjunar.scalaee.ui.router.Router
 import com.anjunar.scalaee.ui.router.RouterLink.routerLink
 
-import scala.annotation.meta.field
+import com.anjunar.scalaee.reflection.annotation.reflect
 import scala.scalajs.js
 
 // Search controls are route state, separate from the editable post model.
+@reflect
 final class PostSearchFields(search: PostSearch) {
-  @(Size @field)(max = 100)
+  @Size(max = 100)
   val query: Property[String] = Property(search.query)
   val status: Property[String] = Property(search.status)
   val sort: Property[String] = Property(search.sort)
   val limit: Property[String] = Property(search.limit.toString)
+
+  // Whether a field differs from the search the page shows.
+  def changed: Boolean =
+    query.get != search.query || status.get != search.status || sort.get != search.sort || limit.get != search.limit.toString
 
   def submitted(editorial: Boolean): PostSearch = {
     val values = Map("q" -> query.get, "status" -> status.get, "sort" -> sort.get, "limit" -> limit.get)

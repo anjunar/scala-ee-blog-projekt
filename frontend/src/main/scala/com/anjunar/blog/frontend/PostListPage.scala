@@ -1,5 +1,6 @@
 package com.anjunar.blog.frontend
 
+import com.anjunar.blog.model.{BlogPostSummary, Page}
 import com.anjunar.scalaee.ui.component.AbstractComponent
 import com.anjunar.scalaee.ui.html.AttributeDsl.*
 import com.anjunar.scalaee.ui.html.ClassDsl.classes
@@ -25,12 +26,12 @@ import scala.scalajs.js
 import scala.scalajs.js.URIUtils.encodeURIComponent
 import com.anjunar.scalaee.ui.html.ElementComponent
 
-final class PostListPage(table: BlogPostTable, search: PostSearch, actions: BlogActions)
+final class PostListPage(table: Page[BlogPostSummary], search: PostSearch, actions: BlogActions)
     extends ElementComponent {
   val tagName = "div"
   private val offset = search.offset
   private val pageSize = search.limit
-  private val posts = ListProperty(table.rows.map(_.data)*)
+  private val posts = ListProperty(table.rows*)
 
   override def compose(): Unit = {
     PageHead.bindList(search, search.offset > 0 && table.rows.isEmpty)(using this)
@@ -93,25 +94,25 @@ final class PostListPage(table: BlogPostTable, search: PostSearch, actions: Blog
               li {
                 child(new Article) {
                   classes = "post"
-                  ariaLabelledBy = s"post-${post.id.get}"
+                  ariaLabelledBy = s"post-${post.id}"
                   paragraph {
                     classes = "post-date"
-                    text(post.publishedAt.map(_.fold("")(_.take(10)))) {}
+                    text(post.publishedAt.fold("")(_.toString.take(10))) {}
                   }
                   div {
                     classes = "post-copy"
-                    lang = post.contentLocale.get
+                    lang = post.contentLocale
                     heading(3) {
-                      id = s"post-${post.id.get}"
-                      routerLink(s"/posts/${encodeURIComponent(post.slug.get)}") {
+                      id = s"post-${post.id}"
+                      routerLink(s"/posts/${encodeURIComponent(post.slug)}") {
                         text(post.title) {}
                       }
                     }
                     when(actions.showSummaries) {
-                      if (Option(post.summary.get).exists(_.nonEmpty)) {
+                      if (post.summary.exists(_.nonEmpty)) {
                         paragraph {
                           classes = "post-summary"
-                          text(post.summary.map(value => Option(value).getOrElse(""))) {}
+                          text(post.summary.getOrElse("")) {}
                         }
                       }
                     }

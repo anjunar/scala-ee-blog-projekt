@@ -1,6 +1,6 @@
 package com.anjunar.blog.model
 
-import com.anjunar.scalaee.json.mapper.annotation.{JsonIgnore, JsonProperty}
+import com.anjunar.scalaee.json.mapper.annotation.JsonProperty
 import com.anjunar.scalaee.orm.{Column, Root, SchemaId, Table, Unique}
 import com.anjunar.scalaee.property.Property
 import com.anjunar.scalaee.validation.constraints.{Email, NotBlank, Size}
@@ -15,7 +15,6 @@ import com.anjunar.scalaee.validation.constraints.{Email, NotBlank, Size}
 class Account extends Root, Linked:
 
   @JsonProperty
-  @JsonIgnore(output = false)
   @Email
   @NotBlank
   @Size(max = 254)
@@ -24,7 +23,6 @@ class Account extends Root, Linked:
   val email = Property[String]("")
 
   @JsonProperty
-  @JsonIgnore(output = false)
   @Column(length = 16)
   @SchemaId("b3421d61")
   val role = Property[AccountRole](AccountRole.READER)

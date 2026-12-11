@@ -2,7 +2,7 @@ package com.anjunar.blog.model
 
 import java.time.Instant
 
-import com.anjunar.scalaee.json.mapper.annotation.{JsonIgnore, JsonProperty}
+import com.anjunar.scalaee.json.mapper.annotation.JsonProperty
 import com.anjunar.scalaee.orm.{BeforeSave, Column, JoinTable, OrderBy, Ref, Root, SchemaId, Table, Transient, Unique}
 import com.anjunar.scalaee.property.{Property, SetProperty}
 import com.anjunar.scalaee.reflection.annotation.reflect
@@ -48,13 +48,11 @@ class BlogPost extends Root, Linked, BeforeSave:
   val inlineMedia = SetProperty[Ref[Media]]()
 
   @JsonProperty
-  @JsonIgnore(output = false)
   @Column(length = 24)
   @SchemaId("cf271a06")
   val status = Property[BlogPostStatus](BlogPostStatus.DRAFT)
 
   @JsonProperty
-  @JsonIgnore(output = false)
   @Column("published_at")
   @SchemaId("398bfd50")
   val publishedAt = Property[Option[Instant]](None)
@@ -91,7 +89,6 @@ class BlogPost extends Root, Linked, BeforeSave:
   val coverAlt = Property[Option[String]](None)
 
   @JsonProperty
-  @JsonIgnore(output = false)
   @Column("updated_at")
   @SchemaId("ab240001")
   val updatedAt = Property[Instant](Instant.EPOCH)
@@ -101,31 +98,26 @@ class BlogPost extends Root, Linked, BeforeSave:
     */
   @Transient
   @JsonProperty
-  @JsonIgnore(output = false)
   var contentLocale: String = BlogPost.DefaultLocale
 
   /** The languages a reader can read the post in. */
   @Transient
   @JsonProperty
-  @JsonIgnore(output = false)
   var availableLocales: Vector[String] = Vector(BlogPost.DefaultLocale)
 
   /** The author as a reader sees them. */
   @Transient
   @JsonProperty
-  @JsonIgnore(output = false)
   var writer: Option[AuthorSummary] = None
 
   /** The tags with their slugs and names, in slug order. */
   @Transient
   @JsonProperty
-  @JsonIgnore(output = false)
   var tagSummaries: Vector[TagSummary] = Vector.empty
 
   /** The cover's description. */
   @Transient
   @JsonProperty
-  @JsonIgnore(output = false)
   var cover: Option[MediaSummary] = None
 
   def published: Boolean = status.get == BlogPostStatus.PUBLISHED

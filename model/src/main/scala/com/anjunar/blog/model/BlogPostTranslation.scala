@@ -2,7 +2,7 @@ package com.anjunar.blog.model
 
 import java.time.Instant
 
-import com.anjunar.scalaee.json.mapper.annotation.{JsonIgnore, JsonProperty}
+import com.anjunar.scalaee.json.mapper.annotation.JsonProperty
 import com.anjunar.scalaee.orm.{BeforeSave, Column, JoinTable, Ref, Required, Root, SchemaId, Table, Unique}
 import com.anjunar.scalaee.property.{Property, SetProperty}
 import com.anjunar.scalaee.validation.constraints.{NotBlank, Size}
@@ -22,7 +22,6 @@ class BlogPostTranslation extends Root, Linked, BeforeSave:
   val post = Property[Ref[BlogPost]](Ref.empty)
 
   @JsonProperty
-  @JsonIgnore(output = false)
   @Column(length = 2)
   @SchemaId("ab210005")
   val locale = Property[String](BlogPostTranslation.Locale)
@@ -46,7 +45,6 @@ class BlogPostTranslation extends Root, Linked, BeforeSave:
   val content = Property[String]("")
 
   @JsonProperty
-  @JsonIgnore(output = false)
   @SchemaId("ab210009")
   val published = Property[Boolean](false)
 

@@ -1,5 +1,7 @@
 package com.anjunar.blog.frontend
 
+import com.anjunar.blog.model.{BlogPost, BlogPostStatus, BlogPostTranslation}
+import com.anjunar.scalaee.property.computed
 import org.scalajs.dom
 import com.anjunar.scalaee.ui.component.AbstractComponent
 import com.anjunar.scalaee.ui.html.AttributeDsl.*
@@ -18,7 +20,6 @@ import com.anjunar.scalaee.property.Property
 import ember.editor.control.Editor.*
 import ember.editor.control.MediaUploadStatus
 import ember.editor.control.plugins.*
-import com.anjunar.scalaee.ui.forms.ErrorResponse
 import com.anjunar.scalaee.ui.forms.Form.form
 import com.anjunar.scalaee.ui.forms.Input.input
 import com.anjunar.scalaee.ui.forms.TextAreaInput.textAreaInput
@@ -33,12 +34,11 @@ import com.anjunar.scalaee.property.Subscription
 
 final class TranslationEditorPage(
   post: BlogPost,
-  initial: TranslationData,
-  service: TranslationService,
-  media: MediaService
+  initial: BlogPostTranslation,
+  api: BlogApi
 )(using ExecutionContext) extends ElementComponent {
   val tagName = "section"
-  private val actions = new TranslationActions(initial, service.send)
+  private val actions = new TranslationActions(post, initial, api)
   private val translation = actions.translation
   private val sourceMode = Property(false)
   private val upload = Property(MediaUploadStatus())
@@ -46,7 +46,7 @@ final class TranslationEditorPage(
   override def compose(): Unit = {
     import com.anjunar.scalaee.ui.html.AttributeDsl.{setAttribute as attr}
     own(Subscription.onClose { actions.dispose() })
-    LanguageNavigation.protect((translation.fields ++ Seq(actions.busy, actions.dirty, upload))*) {
+    LanguageNavigation.protect(actions.busy, actions.dirty, upload) {
       actions.dirty.get || actions.busy.get || upload.get.pending > 0
     }(using this)
     render(this) {
@@ -55,7 +55,7 @@ final class TranslationEditorPage(
       paragraph {
         text(i18n"The English source stays unchanged. Save a draft, then publish the translation separately.") {}
       }
-      if (post.status.get != "PUBLISHED") {
+      if (post.status.get != BlogPostStatus.PUBLISHED) {
         paragraph { text(i18n"The post itself is a draft. Neither language is public yet.") {} }
       }
       paragraph {
@@ -70,16 +70,14 @@ final class TranslationEditorPage(
           div {
             lang = "en"
             heading(3) { text(post.title) {} }
-            paragraph { text(post.summary.map(value => Option(value).getOrElse(""))) {} }
+            paragraph { text(post.summary.map(_.getOrElse(""))) {} }
             child(new PostContent(post)) {}
           }
         }
         form(translation) { mountedForm ?=>
           classes = "post-form"
           attr("novalidate", "")
-          mountedForm.own(actions.errors.observe(values =>
-            mountedForm.setErrorResponses(values.map(value => ErrorResponse(value.message, value.path)))
-          ))
+          mountedForm.own(actions.violations.observe(values => mountedForm.setServerViolations(values)))
           on("submit") { event =>
             event.preventDefault()
             if (!actions.busy.get && !actions.blocked.get && upload.get.pending == 0) {
@@ -101,7 +99,7 @@ final class TranslationEditorPage(
             }
             paragraph {
               id = "translation-title-errors"; classes = "field-error";
-              text(control.errors.map((values: js.Array[String]) => values.mkString(", "))) {}
+              text(control.messages.map(_.mkString(", "))) {}
             }
           }
           div {
@@ -116,7 +114,7 @@ final class TranslationEditorPage(
             }
             paragraph {
               id = "translation-summary-errors"; classes = "field-error";
-              text(control.errors.map((values: js.Array[String]) => values.mkString(", "))) {}
+              text(control.messages.map(_.mkString(", "))) {}
             }
           }
           div {
@@ -135,7 +133,7 @@ final class TranslationEditorPage(
               showModeActions = false
               markdownMode = sourceMode
               mediaUrlPolicy = PostMarkdown.mediaPolicy
-              mediaUploader = PostMarkdown.uploader(media)
+              mediaUploader = PostMarkdown.uploader(api)
               onMediaStatus = status => upload.set(status)
               basePlugin()
               headingPlugin()
@@ -146,42 +144,26 @@ final class TranslationEditorPage(
             }
             paragraph {
               id = "translation-content-errors"; classes = "field-error";
-              text(control.errors.map((values: js.Array[String]) => values.mkString(", "))) {}
+              text(control.messages.map(_.mkString(", "))) {}
             }
           }
           div {
             classes = "editorial-controls"
             button(i18n"Save translation") {
               buttonType("submit")
-              disabled = actions.busy.flatMap(busy =>
-                actions.blocked.flatMap(blocked =>
-                  upload.map(value => busy || blocked || value.pending > 0)
-                )
-              )
+              disabled = computed { actions.busy() || actions.blocked() || upload().pending > 0 }
             }
             when(actions.links.map(_.exists(_.rel == "publish"))) {
               button(i18n"Publish translation") {
                 buttonType("button")
-                disabled = actions.busy.flatMap(busy =>
-                  actions.dirty.flatMap(dirty =>
-                    actions.blocked.flatMap(blocked =>
-                      upload.map(value => busy || dirty || blocked || value.pending > 0)
-                    )
-                  )
-                )
+                disabled = computed { actions.busy() || actions.dirty() || actions.blocked() || upload().pending > 0 }
                 onClick(_ => actions.run("publish"))
               }
             }
             when(actions.links.map(_.exists(_.rel == "retract"))) {
               button(i18n"Retract translation") {
                 buttonType("button")
-                disabled = actions.busy.flatMap(busy =>
-                  actions.dirty.flatMap(dirty =>
-                    actions.blocked.flatMap(blocked =>
-                      upload.map(value => busy || dirty || blocked || value.pending > 0)
-                    )
-                  )
-                )
+                disabled = computed { actions.busy() || actions.dirty() || actions.blocked() || upload().pending > 0 }
                 onClick(_ => actions.run("retract"))
               }
             }
@@ -216,7 +198,7 @@ final class TranslationEditorPage(
               }
             }
           }
-          when(actions.dirty.map(!_).flatMap(clean => actions.busy.map(busy => clean && !busy))) {
+          when(computed { !actions.dirty() && !actions.busy() }) {
             routerLink(s"/editorial/posts/${post.id.get}") { text(i18n"Back to post") {} }
           }
         }

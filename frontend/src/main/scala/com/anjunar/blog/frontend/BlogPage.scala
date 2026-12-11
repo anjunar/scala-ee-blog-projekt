@@ -25,17 +25,18 @@ import com.anjunar.scalaee.ui.viewport.Viewport.viewport
 import scala.concurrent.ExecutionContext
 import com.anjunar.scalaee.ui.browser.Rendering
 import com.anjunar.scalaee.ui.html.ElementComponent
-import com.anjunar.scalaee.property.Subscription
+import com.anjunar.scalaee.property.{Subscription, computed}
 
 final class BlogPage(
-  service: BlogService,
+  api: BlogApi,
+  initial: InitialPageData,
   actions: BlogActions,
   requestUrl: Option[String] = None,
   publicOrigin: String = ""
 )(using ExecutionContext)
     extends ElementComponent {
   val tagName = "div"
-  private val pages = new BlogRoutes(service, actions)
+  private val pages = new BlogRoutes(api, initial, actions)
   private val languageNavigation = new LanguageNavigation()
   private var router: Router = null
 
@@ -45,8 +46,8 @@ final class BlogPage(
     import com.anjunar.scalaee.ui.html.AttributeDsl.{setAttribute as attr}
     PageHead.provide(if (Rendering.isBrowser(using this)) PageHead.browserOrigin else publicOrigin)(using this)
     val initialUrl = requestUrl.orElse(Rendering.browserUrl(using this)).getOrElse("/")
-    val translations = I18nRuntime.managed(BlogI18n.config, initialUrl)
-    I18nRuntime.provide(translations)(using this)
+    // The runtime is the tree's, made for the URL's language by the boot (Main.i18nFor); the router switches it.
+    val translations = I18nRuntime.require(using this)
     LanguageNavigation.provide(languageNavigation)(using this)
     if (Rendering.isBrowser(using this)) {
       val stopListening = AccountLink.listen()
@@ -56,7 +57,7 @@ final class BlogPage(
         dom.document.documentElement.asInstanceOf[dom.HTMLElement].lang = locale.code
       ))
     }
-    router = new Router(pages.routes, initialUrl, pages.config)
+    router = new Router(pages.routes, initialUrl, BlogRoutes.config)
     Router.provide(router)(using this)
 
     def changeLanguage(next: I18nLocale): Unit =
@@ -109,9 +110,7 @@ final class BlogPage(
               ariaLabel = i18n"Switch to English"
               ariaPressed = translations.locale.map(_ == BlogI18n.English)
               attr("aria-describedby", "language-switch-help")
-              disabled = languageNavigation.blocked.flatMap(blocked =>
-                translations.locale.map(locale => blocked || locale == BlogI18n.English)
-              )
+              disabled = computed { languageNavigation.blocked() || translations.locale() == BlogI18n.English }
               onClick(_ => changeLanguage(BlogI18n.English))
             }
             button("Deutsch") {
@@ -120,9 +119,7 @@ final class BlogPage(
               ariaLabel = i18n"Switch to German"
               ariaPressed = translations.locale.map(_ == BlogI18n.German)
               attr("aria-describedby", "language-switch-help")
-              disabled = languageNavigation.blocked.flatMap(blocked =>
-                translations.locale.map(locale => blocked || locale == BlogI18n.German)
-              )
+              disabled = computed { languageNavigation.blocked() || translations.locale() == BlogI18n.German }
               onClick(_ => changeLanguage(BlogI18n.German))
             }
           }

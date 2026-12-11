@@ -1,26 +1,24 @@
 package com.anjunar.blog.frontend
 
-import org.scalajs.dom
-import com.anjunar.scalaee.ui.component.AbstractComponent
+import com.anjunar.blog.model.{BlogPostStatus, BlogPostSummary, Page}
+import com.anjunar.scalaee.property.ListProperty
+import com.anjunar.scalaee.ui.dsl.DslLayer.{child, render}
 import com.anjunar.scalaee.ui.html.AttributeDsl.*
 import com.anjunar.scalaee.ui.html.ClassDsl.classes
-import com.anjunar.scalaee.ui.dsl.DslLayer.{child, render}
-import com.anjunar.scalaee.ui.i18n.{I18n, i18n}
+import com.anjunar.scalaee.ui.html.ElementComponent
 import com.anjunar.scalaee.ui.html.Heading.heading
 import com.anjunar.scalaee.ui.html.Li.li
 import com.anjunar.scalaee.ui.html.Nav.nav
 import com.anjunar.scalaee.ui.html.Paragraph.paragraph
 import com.anjunar.scalaee.ui.html.TextComponent.text
 import com.anjunar.scalaee.ui.html.Ul.ul
-import com.anjunar.scalaee.property.ListProperty
-import com.anjunar.scalaee.ui.statement.foreach
+import com.anjunar.scalaee.ui.i18n.{I18n, i18n}
 import com.anjunar.scalaee.ui.router.RouterLink.routerLink
+import com.anjunar.scalaee.ui.statement.foreach
 
-import scala.scalajs.js
-import com.anjunar.scalaee.ui.html.ElementComponent
-
-final class EditorialListPage(table: BlogPostTable, search: PostSearch) extends ElementComponent {
-  val tagName = "section"
+/** The editors' list of posts, drafts included. */
+final class EditorialListPage(table: Page[BlogPostSummary], search: PostSearch) extends ElementComponent {
+  val tagName      = "section"
   private val rows = ListProperty(table.rows*)
 
   override def compose(): Unit =
@@ -29,7 +27,7 @@ final class EditorialListPage(table: BlogPostTable, search: PostSearch) extends 
       paragraph { classes = "eyebrow"; text(i18n"Your workspace") {} }
       heading(1) { text(i18n"Editorial") {} }
       paragraph { text(i18n"Preview drafts and manage publication.") {} }
-      if (table.links.exists(_.rel == "create")) {
+      if (table.link("create").nonEmpty) {
         paragraph { routerLink("/editorial/new") { text(i18n"New post") {} } }
         paragraph { routerLink("/editorial/relationships") { text(i18n"Manage authors and tags") {} } }
       }
@@ -52,22 +50,22 @@ final class EditorialListPage(table: BlogPostTable, search: PostSearch) extends 
         foreach(rows) { row =>
           li {
             heading(2) {
-              routerLink(s"/editorial/posts/${row.data.id.get}") { text(row.data.title) {} }
+              routerLink(s"/editorial/posts/${row.id}") { text(row.title) {} }
             }
             paragraph {
               classes = "publication-status"
-              text(if (row.data.status.get == "PUBLISHED") i18n"Published" else i18n"Draft") {}
+              text(if (row.status == BlogPostStatus.PUBLISHED) i18n"Published" else i18n"Draft") {}
             }
-            paragraph { text(row.data.summary.map(value => Option(value).getOrElse(""))) {} }
+            paragraph { text(row.summary.getOrElse("")) {} }
           }
         }
       }
       nav {
         classes = "pagination"
         ariaLabel = i18n"Editorial pages"
-        for (relation <- Seq("previous", "next"); link <- table.links.find(_.rel == relation)) {
-          val url = new dom.URL(link.path("GET"), dom.window.location.origin)
-          routerLink(s"/editorial${url.search}") {
+        for (relation <- Seq("previous", "next"); link <- table.link(relation)) {
+          // The server's page link carries the query; the page's own address is the editorial list with it.
+          routerLink(s"/editorial${link.url.dropWhile(_ != '?')}") {
             text(if (relation == "previous") i18n"Previous page" else i18n"Next page") {}
           }
         }

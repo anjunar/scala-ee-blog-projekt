@@ -116,6 +116,7 @@ lazy val frontend = project
       ee("scala-ee-ui-browser-forms"),
       ee("scala-ee-ui-browser-controls"),
       ee("scala-ee-ui-ssr"),
+      ee("scala-ee-ui-rest"),
       ee("scala-ee-jax-rs-client"),
       ee("scala-ee-jax-rs-json-mapper"),
       ee("scala-ee-orm-json-mapper"),
@@ -161,5 +162,10 @@ assets := Def.uncached {
   IO.copyDirectory(ssr, out / "ssr")
   IO.copyDirectory(web, out / "web")
   IO.copyDirectory((frontend / Compile / resourceDirectory).value / "web", out / "web")
+  // The editor's icon font: a font file from npm (@fontsource/material-icons), no code.
+  val iconFont = base / "node_modules" / "@fontsource" / "material-icons" / "files" / "material-icons-latin-400-normal.woff2"
+  require(iconFont.isFile, "Run npm ci before building the assets.")
+  IO.copyFile(iconFont, out / "web" / "material-icons.woff2")
+  IO.copyFile(iconFont.getParentFile.getParentFile / "LICENSE", out / "web" / "material-icons-LICENSE.txt")
   out
 }

@@ -9,10 +9,10 @@ import com.anjunar.scalaee.ui.html.Head.head
 import com.anjunar.scalaee.ui.html.Html
 import scala.concurrent.ExecutionContext
 
-final class BlogDocument(url: String, publicOrigin: String)(using ExecutionContext) extends Html {
+final class BlogDocument(url: String, api: BlogApi, publicOrigin: String)(using ExecutionContext) extends Html {
   private val documentHead = new DocumentHead
   private val initial = InitialPageData.capture(url)
-  private val page = new BlogPage(new BlogService(initial), new BlogActions(() => ()), Some(url), publicOrigin)
+  private val page = new BlogPage(api, initial, new BlogActions(() => ()), Some(url), publicOrigin)
 
   def responseStatus: Int = page.responseStatus
 

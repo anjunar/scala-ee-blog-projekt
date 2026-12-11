@@ -16,9 +16,9 @@ object PostMarkdown {
     }
   }
 
-  def uploader(service: MediaService)(using ExecutionContext): MediaUploader = new MediaUploader {
+  def uploader(api: BlogApi)(using ExecutionContext): MediaUploader = new MediaUploader {
     def upload(file: dom.File, signal: dom.AbortSignal): Future[UploadedMediaReference] =
-      service.upload(file, signal).map(media => UploadedMediaReference(media.source, media.id.get))
+      MediaUpload.send(api, file, signal).map(media => UploadedMediaReference(media.source, media.id))
   }
 
   // Conversion is explicit: existing asterisks, headings and HTML-like text stay literal.

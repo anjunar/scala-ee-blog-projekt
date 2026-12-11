@@ -1,5 +1,6 @@
 package com.anjunar.blog.frontend
 
+import com.anjunar.blog.model.SessionState
 import com.anjunar.scalaee.ui.component.AbstractComponent
 import com.anjunar.scalaee.ui.html.AttributeDsl
 import com.anjunar.scalaee.ui.html.AttributeDsl.*
@@ -21,11 +22,11 @@ import scala.concurrent.ExecutionContext
 import com.anjunar.scalaee.ui.html.ElementComponent
 import com.anjunar.scalaee.property.Subscription
 
-final class AccountPage(initial: Option[SessionState], service: AccountService, retry: () => Unit)(using
+final class AccountPage(initial: Option[SessionState], api: BlogApi, retry: () => Unit)(using
   ExecutionContext
 ) extends ElementComponent {
   val tagName = "section"
-  private val actions = new AccountActions(initial.getOrElse(new SessionState()), service)
+  private val actions = new AccountActions(initial.getOrElse(SessionState("")), api)
 
   override def compose(): Unit = {
     own(Subscription.onClose { actions.dispose() })
@@ -95,7 +96,7 @@ final class AccountPage(initial: Option[SessionState], service: AccountService, 
           }
           paragraph {
             text(actions.session.map(state =>
-              if (state.account.exists(_.role.get == "ADMIN")) i18n"Administrator" else i18n"Reader"
+              if (state.account.exists(_.administrator)) i18n"Administrator" else i18n"Reader"
             )) {}
           }
           when(actions.session.map(_.links.exists(_.rel == "editorial"))) {

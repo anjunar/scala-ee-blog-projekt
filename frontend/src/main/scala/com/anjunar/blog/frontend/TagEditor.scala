@@ -1,48 +1,54 @@
 package com.anjunar.blog.frontend
 
-import org.scalajs.dom
-import com.anjunar.scalaee.ui.component.AbstractComponent
+import com.anjunar.blog.model.{BlogTag, Link}
+import com.anjunar.scalaee.property.{Subscription, computed}
+import com.anjunar.scalaee.ui.browser.Rendering
+import com.anjunar.scalaee.ui.dsl.DslLayer.render
+import com.anjunar.scalaee.ui.forms.Form.{editable, editable_=, form}
+import com.anjunar.scalaee.ui.forms.Input.input
 import com.anjunar.scalaee.ui.html.AttributeDsl
 import com.anjunar.scalaee.ui.html.AttributeDsl.*
-import com.anjunar.scalaee.ui.html.ClassDsl.classes
-import com.anjunar.scalaee.ui.dsl.DslLayer.{child, render}
-import com.anjunar.scalaee.ui.html.EventDsl.{on, onClick}
-import com.anjunar.scalaee.ui.i18n.i18n
 import com.anjunar.scalaee.ui.html.Button.{button, buttonType, disabled, disabled_=}
-import com.anjunar.scalaee.ui.statement.when
-import com.anjunar.scalaee.ui.html.Div.div
+import com.anjunar.scalaee.ui.html.ClassDsl.classes
+import com.anjunar.scalaee.ui.html.ElementComponent
+import com.anjunar.scalaee.ui.html.EventDsl.{on, onClick}
 import com.anjunar.scalaee.ui.html.Heading.heading
 import com.anjunar.scalaee.ui.html.Label.label
 import com.anjunar.scalaee.ui.html.Paragraph.paragraph
 import com.anjunar.scalaee.ui.html.TextComponent.text
-import com.anjunar.scalaee.ui.statement.foreach
-import com.anjunar.scalaee.ui.forms.ErrorResponse
-import com.anjunar.scalaee.ui.forms.Form.{form, editable, editable_=}
-import com.anjunar.scalaee.ui.forms.Input.input
-import com.anjunar.scalaee.ui.router.RouterLink.routerLink
-
+import com.anjunar.scalaee.ui.i18n.i18n
+import com.anjunar.scalaee.ui.statement.when
+import org.scalajs.dom
 import scala.concurrent.ExecutionContext
-import scala.scalajs.js
-import com.anjunar.scalaee.ui.browser.Rendering
-import com.anjunar.scalaee.ui.html.ElementComponent
-import com.anjunar.scalaee.property.Subscription
 
-final class TagEditor(initial: BlogTagData, service: CatalogService, saved: BlogTagData => Unit)(using ExecutionContext)
+/** A tag's name and slug: a new one (the catalogue's create link) or one the server lets the editors update. */
+final class TagEditor(initial: BlogTag, api: BlogApi, saved: BlogTag => Unit)(using ExecutionContext)
     extends ElementComponent {
-  val tagName = "section"
-  private val tag = initial.data
-  private val creating = tag.id.get.isEmpty
-  private val operation = initial.links.find(_.rel == (if (creating) "create" else "update"))
-    .getOrElse(throw new HttpFailure(403))
-  private val suffix = if (creating) "new" else tag.id.get
-  private val actions = new MetadataSave[BlogTagData](
-    body => service.saveTag(operation, body),
+  val tagName           = "section"
+  private val tag       = initial
+  private val creating  = tag.version.get < 0
+  private val relation  = if (creating) "create" else "update"
+  if (!creating && tag.link(relation).isEmpty) throw new HttpFailure(403)
+  private val suffix    = if (creating) "new" else tag.id.get.toString
+  private var baseline  = (tag.name.get, tag.slug.get)
+  private def dirty     = (tag.name.get, tag.slug.get) != baseline
+  private val actions   = new MetadataSave[BlogTag](
+    () => {
+      val body = BlogJsonClient.mapper.read[BlogTag](BlogJsonClient.mapper.write(tag))
+      if (creating) api.changing(api.tags(_.create(body))) else api.changing(api.tags(_.save(body, body)))
+    },
     value => {
       saved(value)
       if (creating) {
-        tag.name.set(""); tag.name.setDefault("")
-        tag.slug.set(""); tag.slug.setDefault("")
+        // The form starts over for the next tag, with a new identity.
+        tag.id.set(new BlogTag().id.get)
+        tag.name.set("")
+        tag.slug.set("")
+      } else {
+        tag.version.set(value.version.get)
+        tag.links = value.links
       }
+      baseline = (tag.name.get, tag.slug.get)
     }
   )
 
@@ -50,22 +56,20 @@ final class TagEditor(initial: BlogTagData, service: CatalogService, saved: Blog
     own(Subscription.onClose { actions.dispose() })
     render(this) {
       classes = "catalog-editor"
-      LanguageNavigation.protect(actions.busy, tag.name, tag.slug, tag.version) {
-        actions.busy.get || tag.name.isDirty || tag.slug.isDirty
-      }
+      LanguageNavigation.protect(actions.busy, tag.name, tag.slug) {
+        actions.busy.get || dirty
+      }(using this)
       heading(3) {
         if (creating) text(i18n"New tag") {} else text(tag.name) {}
       }
       form(tag) { mounted ?=>
         if (creating) ariaLabel = i18n"New tag" else ariaLabel = tag.name
         editable = actions.busy.map(!_)
-        mounted.own(actions.fields.observe(values =>
-          mounted.setErrorResponses(values.map(value => ErrorResponse(value.message, value.path)))
-        ))
+        mounted.own(actions.fields.observe(values => mounted.setServerViolations(values)))
         on("submit") { event =>
           event.preventDefault()
           mounted.clearErrors()
-          if (mounted.validateBindings().isEmpty && mounted.validate()) actions(tag.writeBody())
+          if (mounted.validateBindings().isEmpty && mounted.validate()) actions()
         }
         label {
           AttributeDsl.setAttribute("for", s"tag-name-$suffix");
@@ -77,7 +81,7 @@ final class TagEditor(initial: BlogTagData, service: CatalogService, saved: Blog
         }
         paragraph {
           id = s"tag-name-errors-$suffix"; classes = "field-error";
-          text(nameControl.errors.map((values: js.Array[String]) => values.mkString(", "))) {}
+          text(nameControl.messages.map(_.mkString(", "))) {}
         }
         label {
           AttributeDsl.setAttribute("for", s"tag-slug-$suffix");
@@ -90,7 +94,7 @@ final class TagEditor(initial: BlogTagData, service: CatalogService, saved: Blog
         }
         paragraph {
           id = s"tag-slug-errors-$suffix"; classes = "field-error";
-          text(slugControl.errors.map((values: js.Array[String]) => values.mkString(", "))) {}
+          text(slugControl.messages.map(_.mkString(", "))) {}
         }
         when(actions.error.map(_.nonEmpty)) {
           paragraph {
@@ -106,7 +110,7 @@ final class TagEditor(initial: BlogTagData, service: CatalogService, saved: Blog
         }
         button(if (creating) i18n"Create tag" else i18n"Save tag") {
           buttonType("submit")
-          disabled = actions.busy.flatMap(busy => actions.blocked.map(blocked => busy || blocked))
+          disabled = computed { actions.busy() || actions.blocked() }
         }
         when(actions.blocked) {
           button(i18n"Reload authors and tags") {

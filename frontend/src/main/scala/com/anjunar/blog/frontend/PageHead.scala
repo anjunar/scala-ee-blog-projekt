@@ -1,5 +1,6 @@
 package com.anjunar.blog.frontend
 
+import com.anjunar.blog.model.BlogPost
 import org.scalajs.dom
 import com.anjunar.scalaee.ui.component.AbstractComponent
 import com.anjunar.scalaee.ui.context.Context
@@ -29,7 +30,7 @@ object PageHead {
 
   def current(using AbstractComponent): Option[PageHead] = context.inject
 
-  def provide(origin: String, cursor: Cursor)(using owner: AbstractComponent): PageHead = {
+  def provide(origin: String)(using owner: AbstractComponent): PageHead = {
     val registry = DocumentHead.current.getOrElse(new DocumentHead)
     val sink = Option.when(Rendering.isBrowser)(new BrowserHeadSink(dom.document.head, None))
     val head = new PageHead(origin, registry, sink)
@@ -66,21 +67,21 @@ object PageHead {
   )
 
   def article(origin: String, post: BlogPost): Seq[HeadEntry] = {
-    val translation = Option(post.translation.get)
-    val title = translation.map(_.title.get).getOrElse(post.title.get)
-    val summary = translation.map(_.summary.get).getOrElse(post.summary.get)
+    // The server answered in the language asked for: title, summary and content are the translation's where it is.
+    val title = post.title.get
+    val summary = post.summary.get.orNull
     val description = Option(summary).filter(_.nonEmpty).getOrElse(title)
-    val locale = post.contentLocale.get
+    val locale = post.contentLocale
     val canonical = s"$origin/$locale/posts/${post.slug.get}"
-    val languages = (Seq("en") ++ post.availableLocales.toSeq.filter(_ == "de")).distinct
+    val languages = (Seq("en") ++ post.availableLocales.filter(_ == "de")).distinct
     val alternates = languages.map(language =>
       HeadEntry.alternate(language, s"$origin/$language/posts/${post.slug.get}")
     ) :+
       HeadEntry.alternate("x-default", s"$origin/en/posts/${post.slug.get}")
-    val image = Option(post.coverImage.get).toSeq.flatMap(value =>
+    val image = post.cover.toSeq.flatMap(value =>
       Seq(
         HeadEntry.property("og:image", origin + value.source),
-        HeadEntry.property("og:image:alt", Option(post.coverAlt.get).getOrElse(""))
+        HeadEntry.property("og:image:alt", post.coverAlt.get.getOrElse(""))
       )
     )
     social(title, description, canonical, "article") ++ Seq(
@@ -89,7 +90,7 @@ object PageHead {
       HeadEntry.property("og:locale", if (locale == "de") "de_DE" else "en_US"),
       feed(origin, locale)
     ) ++
-      post.publishedAt.get.toSeq.map(value => HeadEntry.property("article:published_time", value)) ++ alternates ++
+      post.publishedAt.get.toSeq.map(value => HeadEntry.property("article:published_time", value.toString)) ++ alternates ++
       image
   }
 

@@ -1,5 +1,6 @@
 package com.anjunar.blog.frontend
 
+import com.anjunar.blog.model.BlogPost
 import com.anjunar.scalaee.ui.component.AbstractComponent
 import com.anjunar.scalaee.ui.html.AttributeDsl.*
 import com.anjunar.scalaee.ui.html.ClassDsl.classes
@@ -16,13 +17,9 @@ import com.anjunar.scalaee.ui.statement.foreach
 import com.anjunar.scalaee.ui.router.RouterLink.routerLink
 import com.anjunar.scalaee.ui.html.ElementComponent
 
+/** A published post as a reader sees it, in the language the server answered in. */
 final class PostPage(post: BlogPost, requestedLocale: String = "en") extends ElementComponent {
   val tagName = "article"
-  private val translated = Option(post.translation.get)
-  private val titleValue = translated.map(_.title).getOrElse(post.title)
-  private val summaryValue = translated.map(_.summary).getOrElse(post.summary)
-  private val contentValue = translated.map(_.content).getOrElse(post.content)
-  private val formatValue = if (translated.nonEmpty) Property("MARKDOWN") else post.contentFormat
 
   override def compose(): Unit = {
     import com.anjunar.scalaee.ui.html.AttributeDsl.{setAttribute as attr}
@@ -33,48 +30,39 @@ final class PostPage(post: BlogPost, requestedLocale: String = "en") extends Ele
       routerLink("/") { text(i18n"Back to latest posts") {} }
       paragraph {
         classes = "post-date"
-        text(post.publishedAt.map(_.fold("")(_.take(10)))) {}
+        text(post.publishedAt.get.fold("")(_.toString.take(10))) {}
       }
-      if (requestedLocale != post.contentLocale.get) {
+      if (requestedLocale != post.contentLocale) {
         paragraph {
           classes = "translation-fallback";
           text(i18n"This article is available in English. A German translation has not been published yet.") {}
         }
       }
-      heading(1) { id = "post-title"; lang = post.contentLocale.get; text(titleValue) {} }
+      heading(1) { id = "post-title"; lang = post.contentLocale; text(post.title) {} }
       paragraph {
         classes = "post-author"
-        val authorName = post.author.flatMap(account =>
-          if (account == null) Property("") else account.displayName
-        )
-        val hasName = authorName.map(name => Option(name).exists(value => !value.isBlank))
-        when(hasName) { text(authorName) {} }
-        when(hasName.map(!_)) { text(i18n"Editorial team") {} }
+        post.writer.flatMap(_.displayName).filter(!_.isBlank) match {
+          case Some(name) => text(name) {}
+          case None       => text(i18n"Editorial team") {}
+        }
       }
       div {
         classes = "post-tags"
-        foreach(post.tags) { tag => paragraph { classes = "post-tag"; text(tag.name) {} } }
+        post.tagSummaries.foreach(tag => paragraph { classes = "post-tag"; text(tag.name) {} })
       }
-      if (Option(summaryValue.get).exists(_.nonEmpty)) {
-        paragraph {
-          classes = "detail-summary"; lang = post.contentLocale.get;
-          text(summaryValue.map(value => Option(value).getOrElse(""))) {}
-        }
+      post.summary.get.filter(_.nonEmpty).foreach { summary =>
+        paragraph { classes = "detail-summary"; lang = post.contentLocale; text(summary) {} }
       }
-      when(post.coverImage.map(_ != null)) {
-        Image.image { picture ?=>
+      post.cover.foreach { cover =>
+        Image.image {
           classes = "post-cover"
-          Image.src = post.coverImage.map(value => if (value == null) "" else value.source)
-          Image.alt = post.coverAlt.map(value => Option(value).getOrElse(""))
-          picture.own(post.coverImage.observe { value =>
-            if (value != null) {
-              attr("width", value.width.get.toString)
-              attr("height", value.height.get.toString)
-            }
-          })
+          Image.src = cover.source
+          Image.alt = post.coverAlt.get.getOrElse("")
+          attr("width", cover.width.toString)
+          attr("height", cover.height.toString)
         }
       }
-      child(new PostContent(contentValue, formatValue)) { lang = post.contentLocale.get }
+      child(new PostContent(post.content, post.contentFormat)) { lang = post.contentLocale }
     }
   }
 }

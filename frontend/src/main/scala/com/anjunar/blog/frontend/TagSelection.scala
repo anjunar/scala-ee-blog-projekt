@@ -1,27 +1,38 @@
 package com.anjunar.blog.frontend
 
-import com.anjunar.scalaee.ui.component.AbstractComponent
+import com.anjunar.blog.model.{BlogTag, TagSummary}
+import com.anjunar.scalaee.orm.Ref
+import com.anjunar.scalaee.property.{ReadOnlyProperty, SetProperty}
+import com.anjunar.scalaee.ui.dsl.DslLayer.render
+import com.anjunar.scalaee.ui.forms.ComboBox
+import com.anjunar.scalaee.ui.forms.ComboBox.comboBox
 import com.anjunar.scalaee.ui.html.AttributeDsl
 import com.anjunar.scalaee.ui.html.AttributeDsl.*
 import com.anjunar.scalaee.ui.html.ClassDsl.classes
-import com.anjunar.scalaee.ui.dsl.DslLayer.render
-import com.anjunar.scalaee.ui.i18n.i18n
-import com.anjunar.scalaee.property.{ListProperty, ReadOnlyProperty}
-import com.anjunar.scalaee.ui.forms.{ComboBox, Control}
-import com.anjunar.scalaee.ui.forms.ComboBox.comboBox
-import com.anjunar.scalaee.ui.forms.Form.FormContext
-
-import scala.scalajs.js
 import com.anjunar.scalaee.ui.html.ElementComponent
-import com.anjunar.scalaee.property.Subscription
+import com.anjunar.scalaee.ui.i18n.{I18nRuntime, i18n}
+import java.util.UUID
 
-// ComboBox exposes one value to forms. This collection control binds its multi-selection
-// to ListProperty and lets the parent form own collection validation and server errors.
-final class TagSelection(choices: ReadOnlyProperty[js.Array[BlogTag]])
-    extends ElementComponent, Control[js.Array[BlogTag]] {
+/** The post's tags: a multiple choice over the catalogue's tags, kept in step with the post's references. A tag the post
+  * has that the loaded pages do not contain stays chosen, under the name the server answered with.
+  */
+final class TagSelection(
+    choices: ReadOnlyProperty[Vector[BlogTag]],
+    selected: SetProperty[Ref[BlogTag]],
+    known: => Vector[TagSummary]
+) extends ElementComponent {
   val tagName = "div"
-  val name = "tags"
-  val valueProperty: ListProperty[BlogTag] = ListProperty()
+
+  private def selectedIds: Set[UUID] = selected.snapshot.flatMap(_.id).toSet
+
+  /** A tag the post names by a summary only. */
+  private def stub(summary: TagSummary): BlogTag = {
+    val tag = new BlogTag
+    tag.id.set(UUID.fromString(summary.id))
+    tag.slug.set(summary.slug)
+    tag.name.set(summary.name)
+    tag
+  }
 
   override def compose(): Unit =
     render(this) {
@@ -34,23 +45,30 @@ final class TagSelection(choices: ReadOnlyProperty[js.Array[BlogTag]])
         ComboBox.converter = (tag: BlogTag) => tag.name.get
         ComboBox.identityBy = (tag: BlogTag) => tag.id.get
         ComboBox.selectionText = (values: Seq[BlogTag]) => values.map(_.name.get).mkString(", ")
-        ComboBox.placeholder = i18n"Choose tags"
-        choice.own(choices.observe { values =>
-          ComboBox.items[BlogTag].setAll(values.map(tag =>
-            valueProperty.find(_.id.get == tag.id.get).getOrElse(tag)
-          ))
+        choice.placeholder(I18nRuntime.require(using choice).resolveNow(i18n"Choose tags"))
+        var syncing = false
+        def show(): Unit = {
+          val loaded  = choices.get
+          val missing = known.filter(summary => !loaded.exists(_.id.get.toString == summary.id)).map(stub)
+          val items   = loaded ++ missing.filter(tag => selectedIds.contains(tag.id.get))
+          syncing = true
+          try {
+            ComboBox.items[BlogTag].setAll(items)
+            ComboBox.selection[BlogTag].setAll(items.filter(tag => selectedIds.contains(tag.id.get)))
+          } finally syncing = false
+        }
+        choice.own(choices.observe(_ => show()))
+        choice.own(selected.onChange { _ =>
+          if (!syncing && ComboBox.selection[BlogTag].snapshot.map(_.id.get).toSet != selectedIds) show()
         })
-        choice.own(ComboBox.selection[BlogTag].bindBidirectional(valueProperty))
-        choice.own(editableProperty.observe(choice.editableProperty.set))
-        choice.own(invalid.observe(value =>
-          AttributeDsl.setAttribute("aria-invalid", value.toString)
-        ))
-        choice.own(ComboBox.selection[BlogTag].onChange((_, _) => setDirty(true)))
+        choice.own(ComboBox.selection[BlogTag].onChange { _ =>
+          if (!syncing) {
+            val chosen = ComboBox.selection[BlogTag].snapshot
+            syncing = true
+            try selected.setAll(chosen.map(tag => Ref[BlogTag](tag.id.get)))
+            finally syncing = false
+          }
+        })
       }
-      val controller = FormContext.inject.getOrElse(throw new IllegalStateException("Tag selection requires a form"))
-      controller.register(this)
-      own(Subscription.onClose { controller.unregister(this) })
-      own(valueProperty.observe(_ => validate()))
-      own(dirtyProperty.observe(_ => validate()))
     }
 }
