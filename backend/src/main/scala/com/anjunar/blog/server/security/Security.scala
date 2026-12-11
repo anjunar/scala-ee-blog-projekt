@@ -144,7 +144,8 @@ class CsrfFilter @Inject() (caller: Caller) extends ContainerRequestFilter, Cont
     response.headers.putSingle("X-Content-Type-Options", "nosniff")
 
 /** A fixed window of a minute per key (the original's `LoginLimiter`): five sign-ins per address, thirty per client
-  * address, at most 4096 windows, and at most four password derivations at once; 429 beyond.
+  * address, at most 4096 windows, and at most four password derivations at once; 429 beyond. Its state is under its
+  * lock: on the JVM requests run in parallel (on Node.js the lock costs nothing).
   */
 class Limiter:
   private final case class Window(start: Long, count: Int)
@@ -152,21 +153,25 @@ class Limiter:
   private var hashing = 0
 
   def check(key: String, address: String, now: Long = Instant.now().getEpochSecond): Unit =
-    windows.filterInPlace((_, window) => now - window.start < 60)
-    val keys = Seq(("email:" + key, 5), ("address:" + address, 30))
-    if keys.exists((k, limit) => windows.get(k).exists(_.count >= limit)) ||
-      windows.size + keys.count((k, _) => !windows.contains(k)) > 4096
-    then reject()
-    keys.foreach { (k, _) =>
-      val old = windows.getOrElse(k, Window(now, 0))
-      windows.update(k, old.copy(count = old.count + 1))
+    val admitted = synchronized {
+      windows.filterInPlace((_, window) => now - window.start < 60)
+      val keys = Seq(("email:" + key, 5), ("address:" + address, 30))
+      val refused = keys.exists((k, limit) => windows.get(k).exists(_.count >= limit)) ||
+        windows.size + keys.count((k, _) => !windows.contains(k)) > 4096
+      if !refused then
+        keys.foreach { (k, _) =>
+          val old = windows.getOrElse(k, Window(now, 0))
+          windows.update(k, old.copy(count = old.count + 1))
+        }
+      !refused
     }
+    if !admitted then reject()
 
   def withHashing[A](work: => A): A =
-    if hashing >= 4 then reject()
-    hashing += 1
+    val admitted = synchronized { if hashing >= 4 then false else { hashing += 1; true } }
+    if !admitted then reject()
     try work
-    finally hashing -= 1
+    finally synchronized { hashing -= 1 }
 
   private def reject(): Nothing =
     throw new WebApplicationException(Response.status(429).header("Retry-After", "60").build())

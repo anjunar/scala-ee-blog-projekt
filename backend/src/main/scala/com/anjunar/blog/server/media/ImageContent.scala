@@ -20,7 +20,7 @@ object ImageContent:
   val MaxPixels           = 12_000_000L
   val MaxSide             = 8000
   val AllowedTypes        = Set("image/jpeg", "image/png")
-  private var decoding    = 0
+  private var decoding    = 0 // under this object's lock: requests run in parallel on the JVM
 
   def normalizedType(value: String): String =
     Option(value).getOrElse("").takeWhile(_ != ';').trim.toLowerCase(java.util.Locale.ROOT)
@@ -30,17 +30,17 @@ object ImageContent:
     if !AllowedTypes.contains(contentType) then ApiProblems.answer(415, "Choose a JPEG or PNG image.")
     if bytes.length > MaxBytes then ApiProblems.answer(413, "Images may be at most 5 MiB.")
     if bytes.isEmpty then ApiProblems.invalidField("coverImage", "Choose a nonempty image.")
-    if decoding >= 2 then
+    val admitted = synchronized { if decoding >= 2 then false else { decoding += 1; true } }
+    if !admitted then
       throw new com.anjunar.scalaee.rs.WebApplicationException(
         com.anjunar.scalaee.rs.core.Response.status(429).header("Retry-After", "5").build()
       )
-    decoding += 1
     try
       try if contentType == "image/png" then Png.read(bytes) else Jpeg.read(bytes)
       catch
         case e: Invalid  => ApiProblems.invalidField("coverImage", e.getMessage)
         case NonFatal(_) => ApiProblems.invalidField("coverImage", "The image could not be decoded.")
-    finally decoding -= 1
+    finally synchronized { decoding -= 1 }
 
   private final class Invalid(message: String) extends RuntimeException(message)
 

@@ -5,6 +5,7 @@ import com.anjunar.blog.server.platform.Env
 /** The server's settings, from the environment (the original's environment variables where it had them):
   *
   *  - `BLOG_DATABASE_URL`  node-postgres's connection string; default the laboratory cluster on 127.0.0.1:54329
+  *  - `BLOG_DATABASE_POOL` connections to PostgreSQL kept open; default 8
   *  - `BLOG_HOST`, `BLOG_PORT` where the server listens; default 127.0.0.1:8095
   *  - `BLOG_PUBLIC_ORIGIN` the origin that links in mails, feeds and the sitemap name; default from host and port
   *  - `BLOG_WEB_ROOT`      the browser's files (`target/app/web`); `BLOG_SSR_MODULE` the pages' module for rendering
@@ -16,6 +17,7 @@ import com.anjunar.blog.server.platform.Env
   */
 final case class ServerConfig(
     databaseUrl: String,
+    databasePool: Int,
     host: String,
     port: Int,
     publicOrigin: String,
@@ -46,6 +48,7 @@ object ServerConfig:
     val port = env("BLOG_PORT").flatMap(_.toIntOption).getOrElse(8095)
     ServerConfig(
       databaseUrl = env("BLOG_DATABASE_URL").getOrElse("postgres://postgres@127.0.0.1:54329/scala_ee_blog"),
+      databasePool = env("BLOG_DATABASE_POOL").flatMap(_.toIntOption).filter(n => n >= 1 && n <= 64).getOrElse(8),
       host = host,
       port = port,
       publicOrigin = env("BLOG_PUBLIC_ORIGIN")

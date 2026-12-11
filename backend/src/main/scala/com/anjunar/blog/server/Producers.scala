@@ -21,7 +21,7 @@ class Producers:
   @Produces
   @Singleton
   def database(config: ServerConfig): Database =
-    val database = new Database(DatabaseSource.open(config.databaseUrl))
+    val database = new Database(DatabaseSource.open(config.databaseUrl, config.databasePool))
     try
       Schema.migrate(database)
       database

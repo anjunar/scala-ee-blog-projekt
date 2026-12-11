@@ -26,8 +26,10 @@ object PasswordHash:
           salt.length == 16 && expected.length == 32 && Crypto.constantTimeEquals(expected, derive(password, salt))
         catch case _: IllegalArgumentException => false
 
-  /** A hash no password matches: an unknown address costs the same derivation as a known one. */
-  private var decoyHash: String = null
+  /** A hash no password matches: an unknown address costs the same derivation as a known one. Two first callers on
+    * the JVM may each make one; either serves.
+    */
+  @volatile private var decoyHash: String = null
   def decoy: String =
     if decoyHash == null then decoyHash = create("an-unusable-random-account-" + Crypto.newToken())
     decoyHash

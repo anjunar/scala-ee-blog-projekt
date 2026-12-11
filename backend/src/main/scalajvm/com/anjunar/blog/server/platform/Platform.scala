@@ -77,10 +77,10 @@ object MailTransport:
   def connector(): Connector = new JsseConnector()
 
 /** pgJDBC for `url`, written as node-postgres reads it (`postgres://user[:password]@host:port/database`), so that both
-  * platforms take the same setting; connections kept idle up to eight.
+  * platforms take the same setting; up to `size` connections kept open (more are opened while more requests wait).
   */
 object DatabaseSource:
-  def open(url: String): ConnectionSource =
+  def open(url: String, size: Int): ConnectionSource =
     val uri        = URI.create(url)
     val dataSource = new PGSimpleDataSource()
     dataSource.setServerNames(Array(uri.getHost))
@@ -91,4 +91,4 @@ object DatabaseSource:
       dataSource.setUser(parts(0))
       if parts.length == 2 then dataSource.setPassword(parts(1))
     }
-    JdbcSource.over(dataSource, maxIdle = 8)
+    JdbcSource.over(dataSource, maxIdle = size)

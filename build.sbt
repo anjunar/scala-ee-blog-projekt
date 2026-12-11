@@ -161,25 +161,46 @@ lazy val client = project
       .withESFeatures(_.withESVersion(ESVersion.ES2021)))
   )
 
-/** The server program and the browser's assets under target/: server/ (main.mjs + wasm), web/ (the client's bundle,
-  * styles, fonts), ssr/ (the pages for the server's rendering).
+/** The server program and the browser's assets under target/app/: server/ (main.mjs + wasm), web/ (the client's
+  * bundle, styles, fonts), ssr/ (the pages for the server's rendering). `assets` links for development (fastLinkJS),
+  * `assetsRelease` with the optimizer (fullLinkJS), as for a measurement or a release.
   */
-lazy val assets = taskKey[File]("Links server, pages and client and copies them under target/.")
-assets / aggregate := false
+lazy val assets        = taskKey[File]("Links server, pages and client (fastLinkJS) and copies them under target/app.")
+lazy val assetsRelease = taskKey[File]("Links server, pages and client (fullLinkJS) and copies them under target/app.")
+assets / aggregate        := false
+assetsRelease / aggregate := false
 assets := Def.uncached {
-  val _      = (backend.js(scalaV) / Compile / fastLinkJS).value
-  val _      = (frontend / Compile / fastLinkJS).value
-  val _      = (client / Compile / fastLinkJS).value
-  val base   = (LocalRootProject / baseDirectory).value
-  val out    = base / "target" / "app"
-  val server = (backend.js(scalaV) / Compile / fastLinkJS / scalaJSLinkerOutputDirectory).value
-  val ssr    = (frontend / Compile / fastLinkJS / scalaJSLinkerOutputDirectory).value
-  val web    = (client / Compile / fastLinkJS / scalaJSLinkerOutputDirectory).value
+  val _ = (backend.js(scalaV) / Compile / fastLinkJS).value
+  val _ = (frontend / Compile / fastLinkJS).value
+  val _ = (client / Compile / fastLinkJS).value
+  copyAssets(
+    (LocalRootProject / baseDirectory).value,
+    (backend.js(scalaV) / Compile / fastLinkJS / scalaJSLinkerOutputDirectory).value,
+    (frontend / Compile / fastLinkJS / scalaJSLinkerOutputDirectory).value,
+    (client / Compile / fastLinkJS / scalaJSLinkerOutputDirectory).value,
+    (frontend / Compile / resourceDirectory).value
+  )
+}
+assetsRelease := Def.uncached {
+  val _ = (backend.js(scalaV) / Compile / fullLinkJS).value
+  val _ = (frontend / Compile / fullLinkJS).value
+  val _ = (client / Compile / fullLinkJS).value
+  copyAssets(
+    (LocalRootProject / baseDirectory).value,
+    (backend.js(scalaV) / Compile / fullLinkJS / scalaJSLinkerOutputDirectory).value,
+    (frontend / Compile / fullLinkJS / scalaJSLinkerOutputDirectory).value,
+    (client / Compile / fullLinkJS / scalaJSLinkerOutputDirectory).value,
+    (frontend / Compile / resourceDirectory).value
+  )
+}
+
+def copyAssets(base: File, server: File, ssr: File, web: File, resources: File): File = {
+  val out = base / "target" / "app"
   IO.delete(out)
   IO.copyDirectory(server, out / "server")
   IO.copyDirectory(ssr, out / "ssr")
   IO.copyDirectory(web, out / "web")
-  IO.copyDirectory((frontend / Compile / resourceDirectory).value / "web", out / "web")
+  IO.copyDirectory(resources / "web", out / "web")
   // The editor's icon font: a font file from npm (@fontsource/material-icons), no code.
   val iconFont = base / "node_modules" / "@fontsource" / "material-icons" / "files" / "material-icons-latin-400-normal.woff2"
   require(iconFont.isFile, "Run npm ci before building the assets.")

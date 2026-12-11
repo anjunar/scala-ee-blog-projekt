@@ -51,6 +51,6 @@ object Background:
 object MailTransport:
   def connector(): Connector = new NodeSmtpConnector
 
-/** node-postgres's pool for `url` (`postgres://user@host:port/database`). */
+/** node-postgres's pool of `size` connections for `url` (`postgres://user@host:port/database`). */
 object DatabaseSource:
-  def open(url: String): ConnectionSource = NodePgSource(url, max = 8)
+  def open(url: String, size: Int): ConnectionSource = NodePgSource(url, max = size)
