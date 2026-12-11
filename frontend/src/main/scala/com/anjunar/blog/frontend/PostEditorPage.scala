@@ -1,35 +1,37 @@
 package com.anjunar.blog.frontend
 
 import org.scalajs.dom
-import ui.core.component.AbstractComponent
-import ui.core.dsl.AttributeDsl.*
-import ui.core.dsl.ClassDsl.classes
-import ui.core.dsl.DslLayer.{child, render}
-import ui.core.dsl.EventDsl.{on, onClick}
-import ui.core.i18n.{I18nRuntime, i18n}
-import ui.core.layout.Button.{button, buttonType, disabled, disabled_=}
-import ui.core.layout.Condition.when
-import ui.core.layout.Div.div
-import ui.core.layout.Heading.heading
-import ui.core.layout.Image
-import ui.core.layout.Label.label
-import ui.core.layout.Paragraph.paragraph
-import ui.core.layout.TextComponent.text
-import ui.core.render.Cursor
-import ui.core.state.Property
-import ui.editor.Editor.*
-import ui.editor.MediaUploadStatus
-import ui.editor.plugins.*
-import ui.forms.{ComboBox, ErrorResponse}
-import ui.forms.ComboBox.comboBox
-import ui.forms.Form.form
-import ui.forms.Input.input
-import ui.forms.TextAreaInput.textAreaInput
-import ui.router.Router
-import ui.router.RouterLink.routerLink
+import com.anjunar.scalaee.ui.component.AbstractComponent
+import com.anjunar.scalaee.ui.html.AttributeDsl.*
+import com.anjunar.scalaee.ui.html.ClassDsl.classes
+import com.anjunar.scalaee.ui.dsl.DslLayer.{child, render}
+import com.anjunar.scalaee.ui.html.EventDsl.{on, onClick}
+import com.anjunar.scalaee.ui.i18n.{I18nRuntime, i18n}
+import com.anjunar.scalaee.ui.html.Button.{button, buttonType, disabled, disabled_=}
+import com.anjunar.scalaee.ui.statement.when
+import com.anjunar.scalaee.ui.html.Div.div
+import com.anjunar.scalaee.ui.html.Heading.heading
+import com.anjunar.scalaee.ui.html.Image
+import com.anjunar.scalaee.ui.html.Label.label
+import com.anjunar.scalaee.ui.html.Paragraph.paragraph
+import com.anjunar.scalaee.ui.html.TextComponent.text
+import com.anjunar.scalaee.property.Property
+import ember.editor.control.Editor.*
+import ember.editor.control.MediaUploadStatus
+import ember.editor.control.plugins.*
+import com.anjunar.scalaee.ui.forms.{ComboBox, ErrorResponse}
+import com.anjunar.scalaee.ui.forms.ComboBox.comboBox
+import com.anjunar.scalaee.ui.forms.Form.form
+import com.anjunar.scalaee.ui.forms.Input.input
+import com.anjunar.scalaee.ui.forms.TextAreaInput.textAreaInput
+import com.anjunar.scalaee.ui.router.Router
+import com.anjunar.scalaee.ui.router.RouterLink.routerLink
 
 import scala.concurrent.ExecutionContext
 import scala.scalajs.js
+import com.anjunar.scalaee.ui.browser.Rendering
+import com.anjunar.scalaee.ui.html.ElementComponent
+import com.anjunar.scalaee.property.Subscription
 
 final class PostEditorPage(
   initial: BlogPostData,
@@ -37,7 +39,7 @@ final class PostEditorPage(
   initialCatalog: Option[CatalogData] = None,
   catalogService: CatalogService = null,
   mediaService: MediaService = null
-)(using ExecutionContext) extends AbstractComponent {
+)(using ExecutionContext) extends ElementComponent {
   import SaveNotice.*
 
   val tagName = "section"
@@ -50,9 +52,9 @@ final class PostEditorPage(
   private val catalog = initialCatalog.map(new CatalogState(_, catalogService))
   private val uploads = Option(mediaService).map(service => new MediaUploadActions(post, service.upload))
 
-  override def compose(cursor: Cursor): Unit = {
-    import ui.core.dsl.AttributeDsl.{setAttribute as attr}
-    addDisposable(() => actions.dispose())
+  override def compose(): Unit = {
+    import com.anjunar.scalaee.ui.html.AttributeDsl.{setAttribute as attr}
+    own(Subscription.onClose { actions.dispose() })
     LanguageNavigation.protect((post.editableFields ++ Seq(
       post.id,
       post.author,
@@ -65,9 +67,9 @@ final class PostEditorPage(
       actions.busy.get || embeddedUpload.get.pending > 0 || uploads.exists(_.busy.get) ||
       (if (post.id.get.isEmpty) post.snapshot != openingSnapshot else post.isDirty)
     }(using this)
-    uploads.foreach(value => addDisposable(() => value.dispose()))
-    catalog.foreach(value => addDisposable(() => value.dispose()))
-    render(this, cursor) {
+    uploads.foreach(value => own(Subscription.onClose { value.dispose() }))
+    catalog.foreach(value => own(Subscription.onClose { value.dispose() }))
+    render(this) {
       classes = "post-editor"
       paragraph { classes = "eyebrow"; text(i18n"Editorial") {} }
       heading(1) {
@@ -79,7 +81,7 @@ final class PostEditorPage(
       form(post) { mountedForm ?=>
         classes = "post-form"
         attr("novalidate", "")
-        mountedForm.addDisposable(actions.errors.observe(values =>
+        mountedForm.own(actions.errors.observe(values =>
           mountedForm.setErrorResponses(values.map(value => ErrorResponse(value.message, value.path)))
         ))
         on("submit") { event =>
@@ -107,10 +109,10 @@ final class PostEditorPage(
         div {
           classes = "post-field"
           label { attr("for", "post-title"); text(i18n"Title") {} }
-          val control = input("title") { fieldInput ?=>
+          val control = input(_.title) { fieldInput ?=>
             id = "post-title"
             attr("aria-describedby", "post-title-errors")
-            fieldInput.addDisposable(fieldInput.invalid.observe(value =>
+            fieldInput.own(fieldInput.invalid.observe(value =>
               attr("aria-invalid", value.toString)
             ))
           }
@@ -122,11 +124,11 @@ final class PostEditorPage(
         div {
           classes = "post-field"
           label { attr("for", "post-slug"); text(i18n"Slug") {} }
-          val control = input("slug") { fieldInput ?=>
+          val control = input(_.slug) { fieldInput ?=>
             id = "post-slug"
             spellCheck = false
             attr("aria-describedby", "post-slug-help post-slug-errors")
-            fieldInput.addDisposable(fieldInput.invalid.observe(value =>
+            fieldInput.own(fieldInput.invalid.observe(value =>
               attr("aria-invalid", value.toString)
             ))
           }
@@ -142,11 +144,11 @@ final class PostEditorPage(
         div {
           classes = "post-field"
           label { attr("for", "post-summary"); text(i18n"Summary (optional)") {} }
-          val control = textAreaInput("summary") { fieldInput ?=>
+          val control = textAreaInput(_.summary) { fieldInput ?=>
             id = "post-summary"
             attr("rows", "3")
             attr("aria-describedby", "post-summary-help post-summary-errors")
-            fieldInput.addDisposable(fieldInput.invalid.observe(value =>
+            fieldInput.own(fieldInput.invalid.observe(value =>
               attr("aria-invalid", value.toString)
             ))
           }
@@ -163,12 +165,12 @@ final class PostEditorPage(
           classes = "post-field"
           when(post.contentFormat.map(_ != "MARKDOWN")) {
             label { attr("for", "post-content"); text(i18n"Content") {} }
-            val control = textAreaInput("content") { fieldInput ?=>
+            val control = textAreaInput(_.content) { fieldInput ?=>
               id = "post-content"
               classes = "post-content-input"
               attr("rows", "12")
               attr("aria-describedby", "post-content-help post-content-errors")
-              fieldInput.addDisposable(fieldInput.invalid.observe(value =>
+              fieldInput.own(fieldInput.invalid.observe(value =>
                 attr("aria-invalid", value.toString)
               ))
             }
@@ -214,7 +216,7 @@ final class PostEditorPage(
               linkPlugin()
               imagePlugin()
               codePlugin()
-              document.addDisposable(document.invalid.observe(value =>
+              document.own(document.invalid.observe(value =>
                 attr("aria-invalid", value.toString)
               ))
             }
@@ -275,10 +277,10 @@ final class PostEditorPage(
               text(actions.errors.map(_.filter(_.path == Seq("coverImage")).map(_.message).mkString(", "))) {}
             }
             label { attr("for", "post-cover-alt"); text(i18n"Image description") {} }
-            val description = input("coverAlt") { fieldInput ?=>
+            val description = input(_.coverAlt) { fieldInput ?=>
               id = "post-cover-alt"
               attr("aria-describedby", "post-cover-alt-help post-cover-alt-errors")
-              fieldInput.addDisposable(fieldInput.invalid.observe(value =>
+              fieldInput.own(fieldInput.invalid.observe(value =>
                 attr("aria-invalid", value.toString)
               ))
             }
@@ -305,12 +307,12 @@ final class PostEditorPage(
                   .getOrElse(I18nRuntime.require.resolveNow(i18n"Unnamed author"))
               ComboBox.identityBy = (account: Account) => account.id.get
               ComboBox.placeholder = i18n"Choose an author"
-              choice.addDisposable(options.authors.observe { rows =>
+              choice.own(options.authors.observe { rows =>
                 ComboBox.items[Account].setAll(rows.map { row =>
                   Option(post.author.get).filter(_.id.get == row.data.id.get).getOrElse(row.data)
                 })
               })
-              choice.addDisposable(choice.invalid.observe(value =>
+              choice.own(choice.invalid.observe(value =>
                 attr("aria-invalid", value.toString)
               ))
             }
@@ -406,7 +408,7 @@ final class PostEditorPage(
             button(i18n"Discard my edits and reload") {
               buttonType("button")
               onClick { _ =>
-                if (cursor.isBrowser)
+                if (Rendering.isBrowser(using this))
                   dom.window.location.assign(Router.requireCurrent.hrefFor(s"/editorial/posts/${post.id.get}/edit"))
               }
             }

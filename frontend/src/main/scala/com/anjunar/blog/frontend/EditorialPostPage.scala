@@ -1,34 +1,35 @@
 package com.anjunar.blog.frontend
 
-import ui.core.component.AbstractComponent
-import ui.core.dsl.AttributeDsl.*
-import ui.core.dsl.ClassDsl.classes
-import ui.core.dsl.DslLayer.render
-import ui.core.dsl.EventDsl.onClick
-import ui.core.i18n.i18n
-import ui.core.layout.Button.{button, buttonType, disabled, disabled_=}
-import ui.core.layout.Condition.when
-import ui.core.layout.Div.div
-import ui.core.layout.Image
-import ui.core.layout.Heading.heading
-import ui.core.layout.Paragraph.paragraph
-import ui.core.layout.TextComponent.text
-import ui.core.render.Cursor
-import ui.core.statement.DynamicComponentRenderer.dynamic
-import ui.router.RouterLink.routerLink
+import com.anjunar.scalaee.ui.component.AbstractComponent
+import com.anjunar.scalaee.ui.html.AttributeDsl.*
+import com.anjunar.scalaee.ui.html.ClassDsl.classes
+import com.anjunar.scalaee.ui.dsl.DslLayer.render
+import com.anjunar.scalaee.ui.html.EventDsl.onClick
+import com.anjunar.scalaee.ui.i18n.i18n
+import com.anjunar.scalaee.ui.html.Button.{button, buttonType, disabled, disabled_=}
+import com.anjunar.scalaee.ui.statement.when
+import com.anjunar.scalaee.ui.html.Div.div
+import com.anjunar.scalaee.ui.html.Image
+import com.anjunar.scalaee.ui.html.Heading.heading
+import com.anjunar.scalaee.ui.html.Paragraph.paragraph
+import com.anjunar.scalaee.ui.html.TextComponent.text
+import com.anjunar.scalaee.ui.statement.dynamic
+import com.anjunar.scalaee.ui.router.RouterLink.routerLink
 
 import scala.concurrent.ExecutionContext
+import com.anjunar.scalaee.ui.html.ElementComponent
+import com.anjunar.scalaee.property.Subscription
 
 final class EditorialPostPage(initial: BlogPostData, service: EditorialService, retry: () => Unit)(using
   ExecutionContext
-) extends AbstractComponent {
+) extends ElementComponent {
   val tagName = "section"
   private val actions = new EditorialActions(initial, service)
 
-  override def compose(cursor: Cursor): Unit = {
-    addDisposable(() => actions.dispose())
+  override def compose(): Unit = {
+    own(Subscription.onClose { actions.dispose() })
     LanguageNavigation.protect(actions.busy)(actions.busy.get)(using this)
-    render(this, cursor) {
+    render(this) {
       classes = "editorial-detail"
       paragraph { classes = "eyebrow"; text(i18n"Editorial preview") {} }
       heading(1) { text(actions.current.flatMap(_.data.title)) {} }

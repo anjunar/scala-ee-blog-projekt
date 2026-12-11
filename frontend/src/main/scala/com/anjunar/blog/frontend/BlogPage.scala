@@ -1,29 +1,31 @@
 package com.anjunar.blog.frontend
 
 import org.scalajs.dom
-import ui.core.component.AbstractComponent
-import ui.core.dsl.AttributeDsl.*
-import ui.core.dsl.ClassDsl.classes
-import ui.core.dsl.DslLayer.{child, render}
-import ui.core.dsl.EventDsl.onClick
-import ui.core.i18n.{I18nLocale, I18nRuntime, i18n}
-import ui.core.layout.Anchor.{anchor, href}
-import ui.core.layout.Button.{button, buttonType, disabled, disabled_=}
-import ui.core.layout.Condition.when
-import ui.core.layout.Div.div
-import ui.core.layout.Footer.footer
-import ui.core.layout.Header.header
-import ui.core.layout.Main.main
-import ui.core.layout.Nav.nav
-import ui.core.layout.Paragraph.paragraph
-import ui.core.layout.Span.span
-import ui.core.layout.TextComponent.text
-import ui.core.render.Cursor
-import ui.router.Router
-import ui.router.RouterLink.routerLink
-import ui.viewport.Viewport.viewport
+import com.anjunar.scalaee.ui.component.AbstractComponent
+import com.anjunar.scalaee.ui.html.AttributeDsl.*
+import com.anjunar.scalaee.ui.html.ClassDsl.classes
+import com.anjunar.scalaee.ui.dsl.DslLayer.{child, render}
+import com.anjunar.scalaee.ui.html.EventDsl.onClick
+import com.anjunar.scalaee.ui.i18n.{I18nLocale, I18nRuntime, i18n}
+import com.anjunar.scalaee.ui.html.Anchor.{anchor, href}
+import com.anjunar.scalaee.ui.html.Button.{button, buttonType, disabled, disabled_=}
+import com.anjunar.scalaee.ui.statement.when
+import com.anjunar.scalaee.ui.html.Div.div
+import com.anjunar.scalaee.ui.html.Footer.footer
+import com.anjunar.scalaee.ui.html.Header.header
+import com.anjunar.scalaee.ui.html.Main.main
+import com.anjunar.scalaee.ui.html.Nav.nav
+import com.anjunar.scalaee.ui.html.Paragraph.paragraph
+import com.anjunar.scalaee.ui.html.Span.span
+import com.anjunar.scalaee.ui.html.TextComponent.text
+import com.anjunar.scalaee.ui.router.Router
+import com.anjunar.scalaee.ui.router.RouterLink.routerLink
+import com.anjunar.scalaee.ui.viewport.Viewport.viewport
 
 import scala.concurrent.ExecutionContext
+import com.anjunar.scalaee.ui.browser.Rendering
+import com.anjunar.scalaee.ui.html.ElementComponent
+import com.anjunar.scalaee.property.Subscription
 
 final class BlogPage(
   service: BlogService,
@@ -31,7 +33,7 @@ final class BlogPage(
   requestUrl: Option[String] = None,
   publicOrigin: String = ""
 )(using ExecutionContext)
-    extends AbstractComponent {
+    extends ElementComponent {
   val tagName = "div"
   private val pages = new BlogRoutes(service, actions)
   private val languageNavigation = new LanguageNavigation()
@@ -39,18 +41,18 @@ final class BlogPage(
 
   def responseStatus: Int = if (router == null) 503 else router.responseStatus.get
 
-  override def compose(cursor: Cursor): Unit = {
-    import ui.core.dsl.AttributeDsl.{setAttribute as attr}
-    PageHead.provide(if (cursor.isBrowser) PageHead.browserOrigin else publicOrigin, cursor)(using this)
-    val initialUrl = requestUrl.orElse(cursor.browserUrl).getOrElse("/")
+  override def compose(): Unit = {
+    import com.anjunar.scalaee.ui.html.AttributeDsl.{setAttribute as attr}
+    PageHead.provide(if (Rendering.isBrowser(using this)) PageHead.browserOrigin else publicOrigin)(using this)
+    val initialUrl = requestUrl.orElse(Rendering.browserUrl(using this)).getOrElse("/")
     val translations = I18nRuntime.managed(BlogI18n.config, initialUrl)
     I18nRuntime.provide(translations)(using this)
     LanguageNavigation.provide(languageNavigation)(using this)
-    if (cursor.isBrowser) {
+    if (Rendering.isBrowser(using this)) {
       val stopListening = AccountLink.listen()
-      addDisposable(() => stopListening())
+      own(Subscription.onClose { stopListening() })
       // The static document root is outside this component's DSL tree.
-      addDisposable(translations.locale.observe(locale =>
+      own(translations.locale.observe(locale =>
         dom.document.documentElement.asInstanceOf[dom.HTMLElement].lang = locale.code
       ))
     }
@@ -61,12 +63,12 @@ final class BlogPage(
       if (!languageNavigation.blocked.get && translations.locale.get != next) {
         val state = router.state.get
         // Account links may already have removed their secret fragment from the browser URL.
-        val suffix = if (cursor.isBrowser) dom.window.location.search + dom.window.location.hash
+        val suffix = if (Rendering.isBrowser(using this)) dom.window.location.search + dom.window.location.hash
         else state.search + state.hash
         router.navigate(router.localizedPath(state.path, next) + suffix)
       }
 
-    render(this, cursor) {
+    render(this) {
       classes = "blog"
       anchor() {
         classes = "skip-link"
@@ -77,7 +79,7 @@ final class BlogPage(
         classes = "site-header"
         routerLink("/") { link ?=>
           classes = "brand"
-          link.addDisposable(translations.locale.observe(locale => href = router.localizedPath("/", locale)))
+          link.own(translations.locale.observe(locale => href = router.localizedPath("/", locale)))
           text("Anjunar") {}
           span { classes = "brand-note"; text(i18n"Journal") {} }
         }
@@ -86,11 +88,11 @@ final class BlogPage(
           nav {
             ariaLabel = i18n"Main navigation"
             routerLink("/") { link ?=>
-              link.addDisposable(translations.locale.observe(locale => href = router.localizedPath("/", locale)))
+              link.own(translations.locale.observe(locale => href = router.localizedPath("/", locale)))
               text(i18n"Latest posts") {}
             }
             routerLink("/account") { link ?=>
-              link.addDisposable(translations.locale.observe(locale => href = router.localizedPath("/account", locale)))
+              link.own(translations.locale.observe(locale => href = router.localizedPath("/account", locale)))
               text(i18n"Account") {}
             }
             anchor() {

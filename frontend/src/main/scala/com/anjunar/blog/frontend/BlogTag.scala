@@ -1,13 +1,15 @@
 package com.anjunar.blog.frontend
 
-import ui.core.state.Property
-import ui.forms.validators.{NotBlank, Pattern, Size}
-import ui.json.{JsonId, JsonMapper, JsonProperty}
+import com.anjunar.scalaee.property.Property
+import com.anjunar.scalaee.validation.constraints.{NotBlank, Pattern, Size}
+import com.anjunar.scalaee.json.mapper.annotation.{JsonId, JsonProperty}
+import com.anjunar.scalaee.json.mapper.JsonMapper
 
 import scala.annotation.meta.field
 import scala.scalajs.js
+import com.anjunar.scalaee.reflection.annotation.reflect
 
-final class BlogTag {
+@reflect final class BlogTag {
   @JsonId val id: Property[String] = Property("")
   val version: Property[Long] = Property(-1L)
   @(NotBlank @field)() @(Size @field)(min = 2, max = 80)

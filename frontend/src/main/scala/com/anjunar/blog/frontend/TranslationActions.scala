@@ -1,6 +1,6 @@
 package com.anjunar.blog.frontend
 
-import ui.core.state.Property
+import com.anjunar.scalaee.property.Property
 
 import scala.concurrent.{ExecutionContext, Future}
 import scala.scalajs.js
@@ -19,7 +19,7 @@ final class TranslationActions(
   val errors = Property(Seq.empty[FieldError])
   val generalError = Property("")
   private var disposed = false
-  private val subscriptions = translation.fields.map(_.observeWithoutInitial { _ =>
+  private val subscriptions = translation.fields.map(_.onChange { (_, _) =>
     dirty.set(translation.isDirty)
     if (notice.get == SaveNotice.Saved || notice.get == SaveNotice.NewerEdits) notice.set(SaveNotice.Idle)
   })

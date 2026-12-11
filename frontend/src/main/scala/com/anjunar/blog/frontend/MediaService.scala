@@ -1,12 +1,13 @@
 package com.anjunar.blog.frontend
 
 import org.scalajs.dom
-import ui.json.JsonMapper
+import com.anjunar.scalaee.json.mapper.JsonMapper
 
 import scala.concurrent.{ExecutionContext, Future}
 import scala.scalajs.js
 import scala.scalajs.js.JSConverters.*
 import scala.scalajs.js.URIUtils.encodeURIComponent
+import com.anjunar.scalaee.json.js.JsJson
 
 final class MediaService(accounts: AccountService)(using ExecutionContext) {
   def upload(file: dom.File, signal: dom.AbortSignal): Future[Media] = {
@@ -33,7 +34,7 @@ final class MediaService(accounts: AccountService)(using ExecutionContext) {
         response.text().toFuture.flatMap { body =>
           if (!response.ok) Future.failed(HttpJson.failure(response.status, response.headers.get("Content-Type"), body))
           else {
-            val result = JsonMapper.deserialize[MediaData](js.JSON.parse(body))
+            val result = JsonMapper.permitAll.read[MediaData](JsJson.fromJs(js.JSON.parse(body)))
             require(
               result.data != null && result.data.width.get > 0 && result.data.height.get > 0 &&
                 result.data.byteSize.get > 0,

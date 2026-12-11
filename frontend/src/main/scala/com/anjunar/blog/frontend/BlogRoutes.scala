@@ -1,6 +1,6 @@
 package com.anjunar.blog.frontend
 
-import ui.router.{Route, RouteFailure, RouterConfig}
+import com.anjunar.scalaee.ui.router.{Route, RouteFailure, RouterConfig}
 
 import scala.concurrent.{ExecutionContext, Future}
 import scala.util.control.NonFatal

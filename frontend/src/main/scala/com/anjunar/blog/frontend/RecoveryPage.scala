@@ -1,40 +1,41 @@
 package com.anjunar.blog.frontend
 
-import ui.core.component.AbstractComponent
-import ui.core.dsl.AttributeDsl
-import ui.core.dsl.AttributeDsl.*
-import ui.core.dsl.ClassDsl.classes
-import ui.core.dsl.DslLayer.render
-import ui.core.dsl.EventDsl.{on, onClick}
-import ui.core.i18n.i18n
-import ui.core.layout.Button.{button, buttonType, disabled, disabled_=}
-import ui.core.layout.Condition.when
-import ui.core.layout.Heading.heading
-import ui.core.layout.Label.label
-import ui.core.layout.Paragraph.paragraph
-import ui.core.layout.TextComponent.text
-import ui.core.render.Cursor
-import ui.forms.Form.{form, editable, editable_=}
-import ui.forms.Input.{input, inputType, inputType_=}
-import ui.router.RouterLink.routerLink
+import com.anjunar.scalaee.ui.component.AbstractComponent
+import com.anjunar.scalaee.ui.html.AttributeDsl
+import com.anjunar.scalaee.ui.html.AttributeDsl.*
+import com.anjunar.scalaee.ui.html.ClassDsl.classes
+import com.anjunar.scalaee.ui.dsl.DslLayer.render
+import com.anjunar.scalaee.ui.html.EventDsl.{on, onClick}
+import com.anjunar.scalaee.ui.i18n.i18n
+import com.anjunar.scalaee.ui.html.Button.{button, buttonType, disabled, disabled_=}
+import com.anjunar.scalaee.ui.statement.when
+import com.anjunar.scalaee.ui.html.Heading.heading
+import com.anjunar.scalaee.ui.html.Label.label
+import com.anjunar.scalaee.ui.html.Paragraph.paragraph
+import com.anjunar.scalaee.ui.html.TextComponent.text
+import com.anjunar.scalaee.ui.forms.Form.{form, editable, editable_=}
+import com.anjunar.scalaee.ui.forms.Input.{input, inputType, inputType_=}
+import com.anjunar.scalaee.ui.router.RouterLink.routerLink
 
 import scala.concurrent.ExecutionContext
+import com.anjunar.scalaee.ui.html.ElementComponent
+import com.anjunar.scalaee.property.Subscription
 
 final class RecoveryPage(endpoint: String, token: Option[String], accounts: AccountService)(using ExecutionContext)
-    extends AbstractComponent {
+    extends ElementComponent {
   val tagName = "section"
   private val choosingPassword = endpoint == "confirm" || endpoint == "reset-password"
   private val registering = endpoint == "register" || endpoint == "confirm"
   private val actions = new RecoveryActions(endpoint, token, accounts)
 
-  override def compose(cursor: Cursor): Unit = {
-    addDisposable(() => actions.dispose())
+  override def compose(): Unit = {
+    own(Subscription.onClose { actions.dispose() })
     LanguageNavigation.protect(actions.busy, actions.done, actions.fields.email, actions.fields.password) {
       token.nonEmpty || actions.busy.get ||
       (!actions.done.get &&
         (actions.fields.email.get.nonEmpty || actions.fields.password.get.nonEmpty))
     }(using this)
-    render(this, cursor) {
+    render(this) {
       classes = "account-page"
       heading(1) {
         text(if (registering) {
@@ -74,7 +75,7 @@ final class RecoveryPage(endpoint: String, token: Option[String], accounts: Acco
             if (choosingPassword) {
               label {
                 text(i18n"New password") {}
-                input("password") {
+                input(_.password) {
                   inputType = "password"
                   autoComplete = "new-password"
                   AttributeDsl.setAttribute("required", "")
@@ -85,7 +86,7 @@ final class RecoveryPage(endpoint: String, token: Option[String], accounts: Acco
             } else {
               label {
                 text(i18n"Email") {}
-                input("email") {
+                input(_.email) {
                   inputType = "email"
                   autoComplete = "email"
                   AttributeDsl.setAttribute("required", "")

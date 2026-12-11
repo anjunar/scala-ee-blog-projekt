@@ -1,11 +1,12 @@
 package com.anjunar.blog.frontend
 
 import org.scalajs.dom
-import ui.core.component.AbstractComponent
-import ui.core.di.Context
-import ui.core.document.{BrowserHeadSink, DocumentHead, HeadEntry, HeadSink}
-import ui.core.i18n.{I18nRuntime, i18n}
-import ui.core.render.Cursor
+import com.anjunar.scalaee.ui.component.AbstractComponent
+import com.anjunar.scalaee.ui.context.Context
+import com.anjunar.scalaee.ui.html.{BrowserHeadSink, DocumentHead, HeadEntry, HeadSink}
+import com.anjunar.scalaee.ui.i18n.{I18nRuntime, i18n}
+import com.anjunar.scalaee.ui.browser.Rendering
+import com.anjunar.scalaee.property.Subscription
 
 /** The application hydrates #app, so its browser head sink lives outside that cursor. */
 final class PageHead(val origin: String, registry: DocumentHead, sink: Option[HeadSink]) {
@@ -13,7 +14,7 @@ final class PageHead(val origin: String, registry: DocumentHead, sink: Option[He
     val handle = registry.handle()
     handle.set(entries*)
     synchronize()
-    owner.addDisposable(() => {
+    owner.own(Subscription.onClose {
       handle.dispose()
       synchronize()
     })
@@ -30,7 +31,7 @@ object PageHead {
 
   def provide(origin: String, cursor: Cursor)(using owner: AbstractComponent): PageHead = {
     val registry = DocumentHead.current.getOrElse(new DocumentHead)
-    val sink = Option.when(cursor.isBrowser)(new BrowserHeadSink(dom.document.head, None))
+    val sink = Option.when(Rendering.isBrowser)(new BrowserHeadSink(dom.document.head, None))
     val head = new PageHead(origin, registry, sink)
     context.provide(head)
     head.bind(HeadEntry.title("Anjunar Journal"), HeadEntry.meta("robots", "noindex, follow"))

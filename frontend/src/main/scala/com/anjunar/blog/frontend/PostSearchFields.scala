@@ -1,27 +1,28 @@
 package com.anjunar.blog.frontend
 
 import org.scalajs.dom
-import ui.core.component.AbstractComponent
-import ui.core.dsl.AttributeDsl.*
-import ui.core.dsl.ClassDsl.classes
-import ui.core.dsl.DslLayer.render
-import ui.core.dsl.EventDsl.on
-import ui.core.i18n.i18n
-import ui.core.layout.Button.{button, buttonType}
-import ui.core.layout.Condition.when
-import ui.core.layout.Div.div
-import ui.core.layout.Label.label
-import ui.core.layout.Paragraph.paragraph
-import ui.core.layout.TextComponent.text
-import ui.core.render.{Cursor, DomNodes, HostNode}
-import ui.core.state.Property
-import ui.forms.Form.form
-import ui.forms.Input.{input, inputType, inputType_=}
-import ui.forms.SelectInput.selectInput
-import ui.forms.SelectOption
-import ui.forms.validators.Size
-import ui.router.Router
-import ui.router.RouterLink.routerLink
+import com.anjunar.scalaee.ui.component.AbstractComponent
+import com.anjunar.scalaee.ui.html.AttributeDsl.*
+import com.anjunar.scalaee.ui.html.ClassDsl.classes
+import com.anjunar.scalaee.ui.dsl.DslLayer.render
+import com.anjunar.scalaee.ui.html.EventDsl.on
+import com.anjunar.scalaee.ui.i18n.i18n
+import com.anjunar.scalaee.ui.html.Button.{button, buttonType}
+import com.anjunar.scalaee.ui.statement.when
+import com.anjunar.scalaee.ui.html.Div.div
+import com.anjunar.scalaee.ui.html.Label.label
+import com.anjunar.scalaee.ui.html.Paragraph.paragraph
+import com.anjunar.scalaee.ui.html.TextComponent.text
+import com.anjunar.scalaee.ui.browser.DomNodes
+import com.anjunar.scalaee.ui.component.HostNode
+import com.anjunar.scalaee.property.Property
+import com.anjunar.scalaee.ui.forms.Form.form
+import com.anjunar.scalaee.ui.forms.Input.{input, inputType, inputType_=}
+import com.anjunar.scalaee.ui.forms.SelectInput.selectInput
+import com.anjunar.scalaee.ui.forms.SelectOption
+import com.anjunar.scalaee.validation.constraints.Size
+import com.anjunar.scalaee.ui.router.Router
+import com.anjunar.scalaee.ui.router.RouterLink.routerLink
 
 import scala.annotation.meta.field
 import scala.scalajs.js

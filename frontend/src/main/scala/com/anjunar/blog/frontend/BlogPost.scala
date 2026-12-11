@@ -1,14 +1,16 @@
 package com.anjunar.blog.frontend
 
-import ui.core.state.{ListProperty, Property}
-import ui.forms.validators.{NotBlank, Pattern, Size}
-import ui.json.{JsonId, JsonIgnore, JsonMapper, JsonProperty}
+import com.anjunar.scalaee.property.{ListProperty, Property}
+import com.anjunar.scalaee.validation.constraints.{NotBlank, Pattern, Size}
+import com.anjunar.scalaee.json.mapper.annotation.{JsonId, JsonIgnore, JsonProperty}
+import com.anjunar.scalaee.json.mapper.JsonMapper
 
 import scala.annotation.meta.field
 import scala.scalajs.js
 import scala.scalajs.js.JSConverters.*
+import com.anjunar.scalaee.reflection.annotation.reflect
 
-final class BlogPost {
+@reflect final class BlogPost {
   @JsonId
   val id: Property[String] = Property("")
   val version: Property[Long] = Property(-1L)
@@ -26,9 +28,9 @@ final class BlogPost {
   val contentFormat: Property[String] = Property("PLAIN_TEXT")
   @(Size @field)(max = 300)
   val summary: Property[String] = Property(null)
-  @JsonIgnore(deserializable = true)
+  @JsonIgnore(input = false)
   val status: Property[String] = Property("DRAFT")
-  @JsonIgnore(deserializable = true)
+  @JsonIgnore(input = false)
   val publishedAt: Property[Option[String]] = Property(None)
 
   val coverImage: Property[Media] = Property(null)
@@ -39,17 +41,17 @@ final class BlogPost {
   @(Size @field)(max = 20)
   val tags: ListProperty[BlogTag] = ListProperty()
 
-  @JsonIgnore(deserializable = true)
+  @JsonIgnore(input = false)
   val translation: Property[BlogPostTranslation] = Property(null)
-  @JsonIgnore(deserializable = true)
+  @JsonIgnore(input = false)
   val contentLocale: Property[String] = Property("en")
-  @JsonIgnore(deserializable = true)
+  @JsonIgnore(input = false)
   val availableLocales: ListProperty[String] = ListProperty()
 
-  @JsonIgnore()
+  @JsonIgnore
   def editableFields: Seq[Property[String]] = Seq(slug, title, content, summary, coverAlt, contentFormat)
 
-  @JsonIgnore()
+  @JsonIgnore
   def snapshot: PostSnapshot = PostSnapshot(
     slug.get,
     title.get,
@@ -62,7 +64,7 @@ final class BlogPost {
     contentFormat.get
   )
 
-  @JsonIgnore()
+  @JsonIgnore
   def isDirty: Boolean = editableFields.exists(_.isDirty) || author.isDirty || tags.isDirty || coverImage.isDirty
 
   def writeBody(): js.Dynamic = {

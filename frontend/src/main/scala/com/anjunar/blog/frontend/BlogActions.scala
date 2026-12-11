@@ -1,6 +1,6 @@
 package com.anjunar.blog.frontend
 
-import ui.core.state.Property
+import com.anjunar.scalaee.property.Property
 
 final class BlogActions(reloadPage: () => Unit) {
   val showSummaries: Property[Boolean] = Property(true)

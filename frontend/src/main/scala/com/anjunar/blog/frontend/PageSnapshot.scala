@@ -2,8 +2,9 @@ package com.anjunar.blog.frontend
 
 import com.anjunar.blog.frontend.HttpJson.Response
 import org.scalajs.dom
-import ui.core.state.Property
-import ui.json.{JsonMapper, JsonSchema}
+import com.anjunar.scalaee.property.Property
+import com.anjunar.scalaee.json.mapper.JsonMapper
+import com.anjunar.scalaee.reflection.TypeToken
 
 import scala.concurrent.{ExecutionContext, Future}
 import scala.scalajs.js

@@ -1,15 +1,15 @@
 package com.anjunar.blog.frontend
 
 import org.scalajs.dom
-import ui.core.state.{ListProperty, Property}
+import com.anjunar.scalaee.property.{ListProperty, Property}
 
 import scala.concurrent.{ExecutionContext, Future}
 import scala.scalajs.js
 import scala.util.{Failure, Success, Try}
 
 final class CatalogState(initial: CatalogData, service: CatalogService)(using ExecutionContext) {
-  val authors: ListProperty[AuthorData] = ListProperty(js.Array(initial.authors.rows*))
-  val tags: ListProperty[BlogTagData] = ListProperty(js.Array(initial.tags.rows*))
+  val authors: ListProperty[AuthorData] = ListProperty(initial.authors.rows*)
+  val tags: ListProperty[BlogTagData] = ListProperty(initial.tags.rows*)
   val nextAuthors: Property[Option[ApiLink]] = Property(initial.authors.links.find(_.rel == "next"))
   val nextTags: Property[Option[ApiLink]] = Property(initial.tags.links.find(_.rel == "next"))
   val busy: Property[Boolean] = Property(false)

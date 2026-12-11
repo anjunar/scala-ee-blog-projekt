@@ -1,16 +1,17 @@
 package com.anjunar.blog.frontend
 
 import org.scalajs.dom
-import ui.core.async.AsyncRenderContext
-import ui.core.component.Runtime
-import ui.core.render.{DomCursor, HydratingCursor}
-
+import com.anjunar.scalaee.ui.browser.AsyncRenderContext
+import com.anjunar.scalaee.ui.component.Runtime
 import scala.concurrent.ExecutionContext.Implicits.global
 import scala.concurrent.Future
 import scala.util.control.NonFatal
 import scala.scalajs.js
 import scala.scalajs.js.annotation.JSExportTopLevel
 import scala.scalajs.js.JSConverters.*
+import com.anjunar.scalaee.ui.browser.UiBrowser
+import com.anjunar.scalaee.ui.browser.DomRoot
+import com.anjunar.scalaee.ui.browser.HydratingRoot
 
 object Main {
   @JSExportTopLevel("render")
@@ -41,7 +42,7 @@ object Main {
     def mountFresh(): Future[Unit] = {
       root.textContent = ""
       val async = new AsyncRenderContext()
-      Runtime.mount(new BlogPage(new BlogService, actions), DomCursor.root(root, async))
+      Runtime.mountRoot(new BlogPage(new BlogService, actions), new DomRoot(root, Some(async)), UiBrowser.environment())
       async.drain()
     }
 
@@ -52,10 +53,10 @@ object Main {
         var page: Option[BlogPage] = None
         val hydrated = try {
           val initial = InitialPageData.replay(node.getAttribute("data-state"), url)
-          val cursor = HydratingCursor.root(root, async)
+          val cursor = new HydratingRoot(root, Some(async))
           val component = new BlogPage(new BlogService(initial), actions)
           page = Some(component)
-          Runtime.mount(component, cursor)
+          Runtime.mountRoot(component, cursor, UiBrowser.environment())
           async.drain().map { _ =>
             cursor.completeHydration()
             initial.finish()

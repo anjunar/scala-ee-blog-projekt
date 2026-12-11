@@ -1,23 +1,23 @@
 package com.anjunar.blog.frontend
 
-import ui.core.component.AbstractComponent
-import ui.core.dsl.AttributeDsl.*
-import ui.core.dsl.ClassDsl.classes
-import ui.core.dsl.DslLayer.render
-import ui.core.dsl.EventDsl.onClick
-import ui.core.i18n.{I18nRuntime, i18n}
-import ui.core.document.HeadEntry
-import ui.core.layout.Button.{button, buttonType}
-import ui.core.layout.Heading.heading
-import ui.core.layout.Paragraph.paragraph
-import ui.core.render.Cursor
-import ui.core.layout.TextComponent.text
-import ui.router.RouterLink.routerLink
+import com.anjunar.scalaee.ui.component.AbstractComponent
+import com.anjunar.scalaee.ui.html.AttributeDsl.*
+import com.anjunar.scalaee.ui.html.ClassDsl.classes
+import com.anjunar.scalaee.ui.dsl.DslLayer.render
+import com.anjunar.scalaee.ui.html.EventDsl.onClick
+import com.anjunar.scalaee.ui.i18n.{I18nRuntime, i18n}
+import com.anjunar.scalaee.ui.html.HeadEntry
+import com.anjunar.scalaee.ui.html.Button.{button, buttonType}
+import com.anjunar.scalaee.ui.html.Heading.heading
+import com.anjunar.scalaee.ui.html.Paragraph.paragraph
+import com.anjunar.scalaee.ui.html.TextComponent.text
+import com.anjunar.scalaee.ui.router.RouterLink.routerLink
+import com.anjunar.scalaee.ui.html.ElementComponent
 
-final class ErrorPage(status: Int, actions: BlogActions) extends AbstractComponent {
+final class ErrorPage(status: Int, actions: BlogActions) extends ElementComponent {
   val tagName = "section"
 
-  override def compose(cursor: Cursor): Unit = {
+  override def compose(): Unit = {
     val message = status match {
       case 401 => i18n"Sign in required"
       case 403 => i18n"Access denied"
@@ -29,7 +29,7 @@ final class ErrorPage(status: Int, actions: BlogActions) extends AbstractCompone
       HeadEntry.title(I18nRuntime.require(using this).resolveNow(message) + " — Anjunar Journal"),
       HeadEntry.meta("robots", "noindex, follow")
     )(using this))
-    render(this, cursor) {
+    render(this) {
       classes = "error-state"
       role = "alert"
       heading(1) {

@@ -1,16 +1,18 @@
 package com.anjunar.blog.frontend
 
-import ui.core.state.Property
-import ui.forms.validators.Size
-import ui.json.{JsonId, JsonIgnore, JsonMapper, JsonProperty}
+import com.anjunar.scalaee.property.Property
+import com.anjunar.scalaee.validation.constraints.Size
+import com.anjunar.scalaee.json.mapper.annotation.{JsonId, JsonIgnore, JsonProperty}
+import com.anjunar.scalaee.json.mapper.JsonMapper
 import scala.scalajs.js
 import scala.annotation.meta.field
+import com.anjunar.scalaee.reflection.annotation.reflect
 
-final class Account {
+@reflect final class Account {
   @JsonId val id: Property[String] = Property("")
   val version: Property[Long] = Property(-1L)
-  @JsonIgnore(deserializable = true) val email: Property[String] = Property("")
-  @JsonIgnore(deserializable = true) val role: Property[String] = Property("")
+  @JsonIgnore(input = false) val email: Property[String] = Property("")
+  @JsonIgnore(input = false) val role: Property[String] = Property("")
   @(Size @field)(min = 2, max = 80)
   val displayName: Property[String] = Property(null)
 

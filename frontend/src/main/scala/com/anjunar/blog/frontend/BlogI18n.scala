@@ -1,7 +1,7 @@
 package com.anjunar.blog.frontend
 
-import ui.core.i18n.{CatalogEntry, I18n, I18nConfig, I18nLocale, I18nResolver, MessageCatalog, RuntimeMessage, i18n}
-import ui.editor.EditorMessages
+import com.anjunar.scalaee.ui.i18n.{CatalogEntry, I18n, I18nConfig, I18nLocale, I18nResolver, MessageCatalog, RuntimeMessage, i18n}
+import ember.editor.control.EditorMessages
 
 object BlogI18n {
   val English: I18nLocale = I18nLocale.En

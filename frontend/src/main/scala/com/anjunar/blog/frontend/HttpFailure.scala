@@ -1,7 +1,8 @@
 package com.anjunar.blog.frontend
 
 import org.scalajs.dom
-import ui.json.{JsonMapper, JsonSchema}
+import com.anjunar.scalaee.json.mapper.JsonMapper
+import com.anjunar.scalaee.reflection.TypeToken
 
 import scala.concurrent.{ExecutionContext, Future}
 import scala.scalajs.js

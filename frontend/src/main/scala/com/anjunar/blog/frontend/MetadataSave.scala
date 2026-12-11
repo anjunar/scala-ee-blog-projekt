@@ -1,7 +1,7 @@
 package com.anjunar.blog.frontend
 
 import org.scalajs.dom
-import ui.core.state.{ListProperty, Property}
+import com.anjunar.scalaee.property.{ListProperty, Property}
 
 import scala.concurrent.{ExecutionContext, Future}
 import scala.scalajs.js

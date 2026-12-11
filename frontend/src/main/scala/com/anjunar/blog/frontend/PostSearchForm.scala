@@ -1,37 +1,40 @@
 package com.anjunar.blog.frontend
 
 import org.scalajs.dom
-import ui.core.component.AbstractComponent
-import ui.core.dsl.AttributeDsl.*
-import ui.core.dsl.ClassDsl.classes
-import ui.core.dsl.DslLayer.render
-import ui.core.dsl.EventDsl.on
-import ui.core.i18n.i18n
-import ui.core.layout.Button.{button, buttonType}
-import ui.core.layout.Condition.when
-import ui.core.layout.Div.div
-import ui.core.layout.Label.label
-import ui.core.layout.Paragraph.paragraph
-import ui.core.layout.TextComponent.text
-import ui.core.render.{Cursor, DomNodes, HostNode}
-import ui.core.state.Property
-import ui.forms.Form.form
-import ui.forms.Input.{input, inputType, inputType_=}
-import ui.forms.SelectInput.selectInput
-import ui.forms.SelectOption
-import ui.forms.validators.Size
-import ui.router.Router
-import ui.router.RouterLink.routerLink
+import com.anjunar.scalaee.ui.component.AbstractComponent
+import com.anjunar.scalaee.ui.html.AttributeDsl.*
+import com.anjunar.scalaee.ui.html.ClassDsl.classes
+import com.anjunar.scalaee.ui.dsl.DslLayer.render
+import com.anjunar.scalaee.ui.html.EventDsl.on
+import com.anjunar.scalaee.ui.i18n.i18n
+import com.anjunar.scalaee.ui.html.Button.{button, buttonType}
+import com.anjunar.scalaee.ui.statement.when
+import com.anjunar.scalaee.ui.html.Div.div
+import com.anjunar.scalaee.ui.html.Label.label
+import com.anjunar.scalaee.ui.html.Paragraph.paragraph
+import com.anjunar.scalaee.ui.html.TextComponent.text
+import com.anjunar.scalaee.ui.browser.DomNodes
+import com.anjunar.scalaee.ui.component.HostNode
+import com.anjunar.scalaee.property.Property
+import com.anjunar.scalaee.ui.forms.Form.form
+import com.anjunar.scalaee.ui.forms.Input.{input, inputType, inputType_=}
+import com.anjunar.scalaee.ui.forms.SelectInput.selectInput
+import com.anjunar.scalaee.ui.forms.SelectOption
+import com.anjunar.scalaee.validation.constraints.Size
+import com.anjunar.scalaee.ui.router.Router
+import com.anjunar.scalaee.ui.router.RouterLink.routerLink
 
 import scala.annotation.meta.field
 import scala.scalajs.js
-final class PostSearchForm(search: PostSearch) extends AbstractComponent {
+import com.anjunar.scalaee.ui.browser.Rendering
+import com.anjunar.scalaee.ui.html.ElementComponent
+final class PostSearchForm(search: PostSearch) extends ElementComponent {
   val tagName = "div"
   private val fields = new PostSearchFields(search)
   private val invalid = Property(false)
 
   override def beforeHostBinding(node: HostNode, cursor: Cursor): Unit =
-    if (cursor.isHydrating) {
+    if (Rendering.isHydrating) {
       // Native controls can be edited while the browser bundle is still loading.
       // Capture before bindings write defaults; restore through the model after claims finish.
       val element = DomNodes.raw(node).asInstanceOf[dom.Element]
@@ -46,15 +49,15 @@ final class PostSearchForm(search: PostSearch) extends AbstractComponent {
           case select: dom.HTMLSelectElement => property -> select.value
         }
       }
-      cursor.afterHydration(() => pending.foreach((property, value) => property.set(value)))
+      Rendering.afterHydration(pending.foreach((property, value) => property.set(value)))
     }
 
-  override def compose(cursor: Cursor): Unit = {
-    import ui.core.dsl.AttributeDsl.{setAttribute as attr}
+  override def compose(): Unit = {
+    import com.anjunar.scalaee.ui.html.AttributeDsl.{setAttribute as attr}
     LanguageNavigation.protect(fields.query, fields.status, fields.sort, fields.limit) {
       fields.query.isDirty || fields.status.isDirty || fields.sort.isDirty || fields.limit.isDirty
     }(using this)
-    render(this, cursor) {
+    render(this) {
       classes = "post-search"
       form(fields) { mountedForm ?=>
         classes = "search-form"
@@ -77,7 +80,7 @@ final class PostSearchForm(search: PostSearch) extends AbstractComponent {
             attr("for", "post-query")
             text(i18n"Search posts") {}
           }
-          val control = input("query") { fieldInput ?=>
+          val control = input(_.query) { fieldInput ?=>
             id = "post-query"
             inputType = "search"
             attr("maxlength", "100")
@@ -102,7 +105,7 @@ final class PostSearchForm(search: PostSearch) extends AbstractComponent {
               text(i18n"Publication status") {}
             }
             selectInput(
-              "status",
+              _.status,
               Seq(
                 SelectOption("", i18n"All statuses"),
                 SelectOption("DRAFT", i18n"Draft"),
@@ -117,7 +120,7 @@ final class PostSearchForm(search: PostSearch) extends AbstractComponent {
             text(i18n"Sort by") {}
           }
           selectInput(
-            "sort",
+            _.sort,
             Seq(
               SelectOption("newest", i18n"Newest first"),
               SelectOption("oldest", i18n"Oldest first"),
@@ -132,7 +135,7 @@ final class PostSearchForm(search: PostSearch) extends AbstractComponent {
             text(i18n"Posts per page") {}
           }
           selectInput(
-            "limit",
+            _.limit,
             (Seq(10, 20, 50, 100) :+ search.limit).distinct.sorted.map(value =>
               SelectOption(value.toString, Property(value.toString))
             )

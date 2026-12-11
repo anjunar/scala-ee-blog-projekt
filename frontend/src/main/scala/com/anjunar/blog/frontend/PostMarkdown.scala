@@ -1,7 +1,7 @@
 package com.anjunar.blog.frontend
 
 import org.scalajs.dom
-import ui.editor.{MediaReference, MediaUploader, MediaUrlPolicy, UploadedMediaReference}
+import ember.editor.control.{MediaReference, MediaUploader, MediaUrlPolicy, UploadedMediaReference}
 
 import scala.concurrent.{ExecutionContext, Future}
 

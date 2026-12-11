@@ -1,30 +1,30 @@
 package com.anjunar.blog.frontend
 
 import org.scalajs.dom
-import ui.core.component.AbstractComponent
-import ui.core.dsl.AttributeDsl.*
-import ui.core.dsl.ClassDsl.classes
-import ui.core.dsl.DslLayer.{child, render}
-import ui.core.i18n.{I18n, i18n}
-import ui.core.layout.Heading.heading
-import ui.core.layout.Li.li
-import ui.core.layout.Nav.nav
-import ui.core.layout.Paragraph.paragraph
-import ui.core.layout.TextComponent.text
-import ui.core.layout.Ul.ul
-import ui.core.render.Cursor
-import ui.core.state.ListProperty
-import ui.core.statement.Foreach.foreach
-import ui.router.RouterLink.routerLink
+import com.anjunar.scalaee.ui.component.AbstractComponent
+import com.anjunar.scalaee.ui.html.AttributeDsl.*
+import com.anjunar.scalaee.ui.html.ClassDsl.classes
+import com.anjunar.scalaee.ui.dsl.DslLayer.{child, render}
+import com.anjunar.scalaee.ui.i18n.{I18n, i18n}
+import com.anjunar.scalaee.ui.html.Heading.heading
+import com.anjunar.scalaee.ui.html.Li.li
+import com.anjunar.scalaee.ui.html.Nav.nav
+import com.anjunar.scalaee.ui.html.Paragraph.paragraph
+import com.anjunar.scalaee.ui.html.TextComponent.text
+import com.anjunar.scalaee.ui.html.Ul.ul
+import com.anjunar.scalaee.property.ListProperty
+import com.anjunar.scalaee.ui.statement.foreach
+import com.anjunar.scalaee.ui.router.RouterLink.routerLink
 
 import scala.scalajs.js
+import com.anjunar.scalaee.ui.html.ElementComponent
 
-final class EditorialListPage(table: BlogPostTable, search: PostSearch) extends AbstractComponent {
+final class EditorialListPage(table: BlogPostTable, search: PostSearch) extends ElementComponent {
   val tagName = "section"
-  private val rows = ListProperty(js.Array(table.rows*))
+  private val rows = ListProperty(table.rows*)
 
-  override def compose(cursor: Cursor): Unit =
-    render(this, cursor) {
+  override def compose(): Unit =
+    render(this) {
       classes = "editorial-list"
       paragraph { classes = "eyebrow"; text(i18n"Your workspace") {} }
       heading(1) { text(i18n"Editorial") {} }

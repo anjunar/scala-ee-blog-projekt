@@ -1,13 +1,13 @@
 package com.anjunar.blog.frontend
 
-import ui.core.state.Property
-import ui.forms.validators.Size
-import ui.json.{JsonId, JsonIgnore, JsonMapper, JsonProperty}
+import com.anjunar.scalaee.property.Property
+import com.anjunar.scalaee.validation.constraints.Size
+import com.anjunar.scalaee.json.mapper.annotation.{JsonId, JsonIgnore, JsonProperty}
+import com.anjunar.scalaee.json.mapper.JsonMapper
 import scala.scalajs.js
-import scala.annotation.meta.field
 
-final class SessionState(
+import com.anjunar.scalaee.reflection.annotation.reflect@reflect final class SessionState(
   var csrfToken: String = "",
   var account: Option[Account] = None,
-  @(JsonProperty @field)("$links") var links: Seq[ApiLink] = Seq.empty
+  @JsonProperty("$links") var links: Seq[ApiLink] = Seq.empty
 )

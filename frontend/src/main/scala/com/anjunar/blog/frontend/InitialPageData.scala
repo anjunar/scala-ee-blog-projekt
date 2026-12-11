@@ -2,13 +2,15 @@ package com.anjunar.blog.frontend
 
 import com.anjunar.blog.frontend.HttpJson.Response
 import org.scalajs.dom
-import ui.core.state.Property
-import ui.json.{JsonMapper, JsonSchema}
+import com.anjunar.scalaee.property.Property
+import com.anjunar.scalaee.json.mapper.JsonMapper
+import com.anjunar.scalaee.reflection.TypeToken
 
 import scala.concurrent.{ExecutionContext, Future}
 import scala.scalajs.js
 import scala.scalajs.js.URIUtils.{decodeURIComponent, encodeURIComponent}
 import scala.util.control.NonFatal
+import com.anjunar.scalaee.json.js.JsJson
 final class InitialPageData private (
   url: String,
   recording: Boolean,
@@ -17,7 +19,7 @@ final class InitialPageData private (
 ) {
   val encoded: Property[String] = Property(InitialPageData.encode(new PageSnapshot(url = url)))
 
-  def get[M](path: String, signal: Option[dom.AbortSignal])(using ExecutionContext, JsonSchema[M]): Future[M] = {
+  def get[M](path: String, signal: Option[dom.AbortSignal])(using ExecutionContext, TypeToken[M]): Future[M] = {
     require(InitialPageData.publicRequest(path), "Only public post responses belong in initial state")
     val response = if (replaying) {
       val saved = pending.filter(_.request == path)
@@ -59,7 +61,7 @@ object InitialPageData {
 
   def replay(encoded: String, url: String): InitialPageData = {
     require(encoded != null && encoded.length <= MaxEncodedLength, "Invalid initial state size")
-    val saved = JsonMapper.deserialize[PageSnapshot](js.JSON.parse(decodeURIComponent(encoded)))
+    val saved = JsonMapper.permitAll.read[PageSnapshot](JsJson.fromJs(js.JSON.parse(decodeURIComponent(encoded))))
     require(saved != null && saved.format == 1 && saved.url == url, "Initial state belongs to another page")
     require(saved.request != null && saved.body != null && saved.contentType != null, "Incomplete initial state")
     val hasResponse = saved.request.nonEmpty

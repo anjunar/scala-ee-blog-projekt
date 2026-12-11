@@ -1,38 +1,39 @@
 package com.anjunar.blog.frontend
 
 import org.scalajs.dom
-import ui.core.component.AbstractComponent
-import ui.core.dsl.AttributeDsl
-import ui.core.dsl.AttributeDsl.*
-import ui.core.dsl.ClassDsl.classes
-import ui.core.dsl.DslLayer.{child, render}
-import ui.core.dsl.EventDsl.{on, onClick}
-import ui.core.i18n.i18n
-import ui.core.layout.Button.{button, buttonType, disabled, disabled_=}
-import ui.core.layout.Condition.when
-import ui.core.layout.Div.div
-import ui.core.layout.Heading.heading
-import ui.core.layout.Label.label
-import ui.core.layout.Paragraph.paragraph
-import ui.core.layout.TextComponent.text
-import ui.core.render.Cursor
-import ui.core.statement.Foreach.foreach
-import ui.forms.ErrorResponse
-import ui.forms.Form.{form, editable, editable_=}
-import ui.forms.Input.input
-import ui.router.RouterLink.routerLink
+import com.anjunar.scalaee.ui.component.AbstractComponent
+import com.anjunar.scalaee.ui.html.AttributeDsl
+import com.anjunar.scalaee.ui.html.AttributeDsl.*
+import com.anjunar.scalaee.ui.html.ClassDsl.classes
+import com.anjunar.scalaee.ui.dsl.DslLayer.{child, render}
+import com.anjunar.scalaee.ui.html.EventDsl.{on, onClick}
+import com.anjunar.scalaee.ui.i18n.i18n
+import com.anjunar.scalaee.ui.html.Button.{button, buttonType, disabled, disabled_=}
+import com.anjunar.scalaee.ui.statement.when
+import com.anjunar.scalaee.ui.html.Div.div
+import com.anjunar.scalaee.ui.html.Heading.heading
+import com.anjunar.scalaee.ui.html.Label.label
+import com.anjunar.scalaee.ui.html.Paragraph.paragraph
+import com.anjunar.scalaee.ui.html.TextComponent.text
+import com.anjunar.scalaee.ui.statement.foreach
+import com.anjunar.scalaee.ui.forms.ErrorResponse
+import com.anjunar.scalaee.ui.forms.Form.{form, editable, editable_=}
+import com.anjunar.scalaee.ui.forms.Input.input
+import com.anjunar.scalaee.ui.router.RouterLink.routerLink
 
 import scala.concurrent.ExecutionContext
 import scala.scalajs.js
+import com.anjunar.scalaee.ui.html.ElementComponent
+import com.anjunar.scalaee.property.Subscription
 
 final class RelationshipPage(initial: CatalogData, service: CatalogService)(using ExecutionContext)
-    extends AbstractComponent {
+    extends ElementComponent {
   val tagName = "section"
   private val catalog = new CatalogState(initial, service)
 
-  override def compose(cursor: Cursor): Unit = {
-    addDisposable(() => catalog.dispose())
-    render(this, cursor) {
+  override def compose(): Unit = {
+    own(Subscription.onClose { catalog.dispose() })
+    render(this) {
       classes = "relationship-page"
       heading(1) { text(i18n"Authors and tags") {} }
       paragraph { text(i18n"Set public author names and maintain the tags shared by your posts.") {} }

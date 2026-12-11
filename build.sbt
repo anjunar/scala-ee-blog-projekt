@@ -26,6 +26,8 @@ ThisBuild / dependencyOverrides ++= Seq(
 
 def ee(name: String): ModuleID = "com.anjunar" %% name % scalaEeV
 
+ThisBuild / scalafixDependencies += "com.anjunar" %% "scala-ee-ui-rules" % scalaEeV
+
 lazy val scalaJavaTime = "io.github.cquiroz" %% "scala-java-time" % "2.6.0"
 lazy val secureRandom  = ("org.scala-js" %% "scalajs-java-securerandom" % "1.0.0").cross(CrossVersion.for3Use2_13)
 lazy val munit         = "org.scalameta" %% "munit" % "1.2.0" % Test

@@ -1,14 +1,12 @@
 package com.anjunar.blog.frontend
 
-import ui.core.document.{DocumentHead, HeadEntry}
-import ui.core.dsl.AttributeDsl.*
-import ui.core.dsl.DslLayer.{child, render}
-import ui.core.layout.Body.body
-import ui.core.layout.Div.div
-import ui.core.layout.Head.head
-import ui.core.layout.Html
-import ui.core.render.Cursor
-
+import com.anjunar.scalaee.ui.html.{DocumentHead, HeadEntry}
+import com.anjunar.scalaee.ui.html.AttributeDsl.*
+import com.anjunar.scalaee.ui.dsl.DslLayer.{child, render}
+import com.anjunar.scalaee.ui.html.Body.body
+import com.anjunar.scalaee.ui.html.Div.div
+import com.anjunar.scalaee.ui.html.Head.head
+import com.anjunar.scalaee.ui.html.Html
 import scala.concurrent.ExecutionContext
 
 final class BlogDocument(url: String, publicOrigin: String)(using ExecutionContext) extends Html {
@@ -18,7 +16,7 @@ final class BlogDocument(url: String, publicOrigin: String)(using ExecutionConte
 
   def responseStatus: Int = page.responseStatus
 
-  override def compose(cursor: Cursor): Unit = {
+  override def compose(): Unit = {
     DocumentHead.provide(documentHead)(using this)
     documentHead.bind(
       HeadEntry.charset(),
@@ -31,7 +29,7 @@ final class BlogDocument(url: String, publicOrigin: String)(using ExecutionConte
       HeadEntry.script("client", "/main.js", "type" -> "module")
     )(using this)
     val stateHead = documentHead.handle(this)
-    addDisposable(initial.encoded.observe(value =>
+    own(initial.encoded.observe(value =>
       stateHead.set(
         HeadEntry(
           "application-state",
@@ -40,7 +38,7 @@ final class BlogDocument(url: String, publicOrigin: String)(using ExecutionConte
         )
       )
     ))
-    render(this, cursor) {
+    render(this) {
       lang = if (url.takeWhile(_ != '?').split("/").lift(1).contains("de")) "de" else "en"
       head {}
       body {

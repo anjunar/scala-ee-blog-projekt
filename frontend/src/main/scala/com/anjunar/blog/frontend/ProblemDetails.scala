@@ -1,10 +1,9 @@
 package com.anjunar.blog.frontend
 
-import ui.json.JsonProperty
-import scala.annotation.meta.field
+import com.anjunar.scalaee.json.mapper.annotation.JsonProperty
 
-final class ProblemDetails(
-  @(JsonProperty @field)("type") var problemType: String = "about:blank",
+import com.anjunar.scalaee.reflection.annotation.reflect@reflect final class ProblemDetails(
+  @JsonProperty("type") var problemType: String = "about:blank",
   var title: String = "",
   var status: Int = 0,
   var detail: String = "",

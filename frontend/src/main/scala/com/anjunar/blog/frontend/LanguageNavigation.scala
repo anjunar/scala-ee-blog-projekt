@@ -1,8 +1,8 @@
 package com.anjunar.blog.frontend
 
-import ui.core.component.AbstractComponent
-import ui.core.di.Context
-import ui.core.state.{Disposable, Property, ReadOnlyProperty}
+import com.anjunar.scalaee.ui.component.AbstractComponent
+import com.anjunar.scalaee.ui.context.Context
+import com.anjunar.scalaee.property.{Subscription, Property, ReadOnlyProperty}
 
 import scala.collection.mutable
 
@@ -12,15 +12,15 @@ final class LanguageNavigation {
   private val blockedValue = Property(false)
   val blocked: ReadOnlyProperty[Boolean] = blockedValue
 
-  def watch(states: Seq[ReadOnlyProperty[?]])(condition: => Boolean): Disposable = {
+  def watch(states: Seq[ReadOnlyProperty[?]])(condition: => Boolean): Subscription = {
     val key = new Object()
     def update(): Unit = {
       if (condition) active.add(key) else active.remove(key)
       blockedValue.set(active.nonEmpty)
     }
-    val subscriptions = states.map(_.observeWithoutInitial(_ => update()))
+    val subscriptions = states.map(_.onChange((_, _) => update()))
     update()
-    Disposable {
+    Subscription.onClose {
       subscriptions.foreach(_.dispose())
       active.remove(key)
       blockedValue.set(active.nonEmpty)
@@ -34,5 +34,5 @@ object LanguageNavigation {
   def provide(value: LanguageNavigation)(using AbstractComponent): Unit = context.provide(value)
 
   def protect(states: ReadOnlyProperty[?]*)(condition: => Boolean)(using owner: AbstractComponent): Unit =
-    context.inject.foreach(value => owner.addDisposable(value.watch(states)(condition)))
+    context.inject.foreach(value => owner.own(value.watch(states)(condition)))
 }

@@ -1,8 +1,9 @@
 package com.anjunar.blog.frontend
 
-import ui.core.state.{ListProperty, Property}
-import ui.forms.validators.{NotBlank, Pattern, Size}
-import ui.json.{JsonId, JsonIgnore, JsonMapper, JsonProperty}
+import com.anjunar.scalaee.property.{ListProperty, Property}
+import com.anjunar.scalaee.validation.constraints.{NotBlank, Pattern, Size}
+import com.anjunar.scalaee.json.mapper.annotation.{JsonId, JsonIgnore, JsonProperty}
+import com.anjunar.scalaee.json.mapper.JsonMapper
 
 import scala.annotation.meta.field
 import scala.scalajs.js

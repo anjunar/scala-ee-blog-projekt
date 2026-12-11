@@ -1,22 +1,22 @@
 package com.anjunar.blog.frontend
 
-import ui.core.component.AbstractComponent
-import ui.core.dsl.AttributeDsl.*
-import ui.core.dsl.ClassDsl.classes
-import ui.core.dsl.DslLayer.{child, render}
-import ui.core.i18n.i18n
-import ui.core.layout.Div.div
-import ui.core.layout.Condition.when
-import ui.core.layout.Image
-import ui.core.layout.Heading.heading
-import ui.core.layout.Paragraph.paragraph
-import ui.core.layout.TextComponent.text
-import ui.core.render.Cursor
-import ui.core.state.Property
-import ui.core.statement.Foreach.foreach
-import ui.router.RouterLink.routerLink
+import com.anjunar.scalaee.ui.component.AbstractComponent
+import com.anjunar.scalaee.ui.html.AttributeDsl.*
+import com.anjunar.scalaee.ui.html.ClassDsl.classes
+import com.anjunar.scalaee.ui.dsl.DslLayer.{child, render}
+import com.anjunar.scalaee.ui.i18n.i18n
+import com.anjunar.scalaee.ui.html.Div.div
+import com.anjunar.scalaee.ui.statement.when
+import com.anjunar.scalaee.ui.html.Image
+import com.anjunar.scalaee.ui.html.Heading.heading
+import com.anjunar.scalaee.ui.html.Paragraph.paragraph
+import com.anjunar.scalaee.ui.html.TextComponent.text
+import com.anjunar.scalaee.property.Property
+import com.anjunar.scalaee.ui.statement.foreach
+import com.anjunar.scalaee.ui.router.RouterLink.routerLink
+import com.anjunar.scalaee.ui.html.ElementComponent
 
-final class PostPage(post: BlogPost, requestedLocale: String = "en") extends AbstractComponent {
+final class PostPage(post: BlogPost, requestedLocale: String = "en") extends ElementComponent {
   val tagName = "article"
   private val translated = Option(post.translation.get)
   private val titleValue = translated.map(_.title).getOrElse(post.title)
@@ -24,10 +24,10 @@ final class PostPage(post: BlogPost, requestedLocale: String = "en") extends Abs
   private val contentValue = translated.map(_.content).getOrElse(post.content)
   private val formatValue = if (translated.nonEmpty) Property("MARKDOWN") else post.contentFormat
 
-  override def compose(cursor: Cursor): Unit = {
-    import ui.core.dsl.AttributeDsl.{setAttribute as attr}
+  override def compose(): Unit = {
+    import com.anjunar.scalaee.ui.html.AttributeDsl.{setAttribute as attr}
     PageHead.current(using this).foreach(head => head.bind(PageHead.article(head.origin, post)*)(using this))
-    render(this, cursor) {
+    render(this) {
       classes = "post-detail"
       ariaLabelledBy = "post-title"
       routerLink("/") { text(i18n"Back to latest posts") {} }
@@ -66,7 +66,7 @@ final class PostPage(post: BlogPost, requestedLocale: String = "en") extends Abs
           classes = "post-cover"
           Image.src = post.coverImage.map(value => if (value == null) "" else value.source)
           Image.alt = post.coverAlt.map(value => Option(value).getOrElse(""))
-          picture.addDisposable(post.coverImage.observe { value =>
+          picture.own(post.coverImage.observe { value =>
             if (value != null) {
               attr("width", value.width.get.toString)
               attr("height", value.height.get.toString)

@@ -1,6 +1,6 @@
 package com.anjunar.blog.frontend
 
-import ui.core.state.Property
+import com.anjunar.scalaee.property.Property
 
 import scala.concurrent.{ExecutionContext, Future}
 import scala.util.{Failure, Success}

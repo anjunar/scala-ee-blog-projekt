@@ -1,6 +1,6 @@
 package com.anjunar.blog.frontend
 
-import ui.core.state.Property
+import com.anjunar.scalaee.property.Property
 
 import scala.concurrent.{ExecutionContext, Future}
 import scala.scalajs.js
@@ -25,10 +25,10 @@ final class PostEditorActions(
     dirty.set(post.isDirty)
     if (notice.get == Saved || notice.get == NewerEdits) notice.set(Idle)
   }
-  private val subscriptions = post.editableFields.map(_.observeWithoutInitial(_ => changed())) ++ Seq(
-    post.author.observeWithoutInitial(_ => changed()),
-    post.tags.observeWithoutInitial(_ => changed()),
-    post.coverImage.observeWithoutInitial(_ => changed())
+  private val subscriptions = post.editableFields.map(_.onChange((_, _) => changed())) ++ Seq(
+    post.author.onChange((_, _) => changed()),
+    post.tags.onChange((_, _) => changed()),
+    post.coverImage.onChange((_, _) => changed())
   )
 
   def save(onSaved: () => Unit): Unit = {
