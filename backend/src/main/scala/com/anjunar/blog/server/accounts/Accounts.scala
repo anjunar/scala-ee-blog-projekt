@@ -3,12 +3,11 @@ package com.anjunar.blog.server.accounts
 import com.anjunar.blog.server.ApiProblems
 import java.time.Instant
 
-import scala.scalajs.js
 import scala.util.control.NonFatal
 
 import com.anjunar.blog.model.*
 import com.anjunar.blog.server.{MailConfig, ServerConfig}
-import com.anjunar.blog.server.platform.{Crypto, NodeSmtpConnector, PasswordHash}
+import com.anjunar.blog.server.platform.{Background, Crypto, MailTransport, PasswordHash}
 import com.anjunar.scalaee.cdi.context.ApplicationScoped
 import com.anjunar.scalaee.cdi.inject.{Inject, Singleton}
 import com.anjunar.scalaee.mail.{Body, Mail, Mailbox}
@@ -27,7 +26,7 @@ class AccountMail @Inject() (config: ServerConfig):
   def configuration(): MailConfig = config.mail.getOrElse(throw new ServiceUnavailableException("No mail relay is configured"))
 
   def enqueue(relay: MailConfig, email: String, purpose: TokenPurpose, token: String): Unit =
-    val turn = js.async {
+    Background.run { () =>
       try
         deliver(relay, email, purpose, token) match
           case Submission.Accepted(_, _, _) => ()
@@ -36,8 +35,6 @@ class AccountMail @Inject() (config: ServerConfig):
         case NonFatal(error) =>
           System.err.println(s"Account email delivery failed (${error.getClass.getSimpleName}); request a new link.")
     }
-    turn.`catch`[Unit]((_: Any) => ())
-    ()
 
   private def deliver(relay: MailConfig, email: String, purpose: TokenPurpose, token: String): Submission =
     val registration = purpose == TokenPurpose.REGISTER
@@ -64,7 +61,7 @@ class AccountMail @Inject() (config: ServerConfig):
       relay.username.zip(relay.password).map((user, password) => Credential.Password(user, password)),
       Timeouts.all(5000)
     )
-    SmtpClient(settings, new NodeSmtpConnector).send(mail)
+    SmtpClient(settings, MailTransport.connector()).send(mail)
 
 /** Registration and password resets by mail (chapter 17): a link with a one-time token, its digest stored, valid for
   * 30 minutes; the address's other links of the same purpose end with it. The original serialised the requests of one

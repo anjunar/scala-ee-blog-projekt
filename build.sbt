@@ -34,25 +34,44 @@ lazy val munit         = "org.scalameta" %% "munit" % "1.2.0" % Test
 
 lazy val root = project
   .in(file("."))
-  .aggregate(model, backend, frontend, client)
+  .aggregate((model.projectRefs ++ backend.projectRefs ++ Seq[ProjectReference](frontend, client))*)
   .settings(name := "scala-ee-blog-projekt", publish / skip := true)
 
-/** Entities, wire classes and contracts: Scala.js only, linked into the server (WebAssembly) and the browser (JS). */
-lazy val model = project
+/** Entities, wire classes and contracts, for the server on every platform and for the browser. On the JVM the Ember
+  * Markdown parser (pure Scala, published for Scala.js only) is compiled from its 2.0 sources jars in the local Ivy
+  * repository, so that both sides check posts with the same parser.
+  */
+lazy val model = projectMatrix
   .in(file("model"))
-  .enablePlugins(ScalaJSPlugin, ScalaEeReflectionPlugin)
+  .withId("model")
+  .enablePlugins(ScalaEeReflectionPlugin)
   .settings(
     name            := "scala-ee-blog-model",
     reflectionScope := ReflectionScope.Annotated,
     libraryDependencies ++= Seq(
-      ee("scala-ee-orm-api"),
-      ee("scala-ee-json-mapper"),
-      ee("scala-ee-validation"),
-      ee("scala-ee-jax-rs-api"),
-      "com.anjunar" %% "scalajs-ember-markdown" % emberV,
-      scalaJavaTime,
+      "com.anjunar" %% "scala-ee-orm-api"     % scalaEeV,
+      "com.anjunar" %% "scala-ee-json-mapper" % scalaEeV,
+      "com.anjunar" %% "scala-ee-validation"  % scalaEeV,
+      "com.anjunar" %% "scala-ee-jax-rs-api"  % scalaEeV,
       munit
     )
+  )
+  .jvmPlatform(
+    scalaVersions = Seq(scalaV),
+    settings = Seq(Compile / sourceGenerators += Def.task {
+      val ivy = Path.userHome / ".ivy2" / "local" / "com.anjunar"
+      val out = (Compile / sourceManaged).value / "ember"
+      IO.delete(out)
+      Seq("core", "markdown").flatMap { module =>
+        val jar = ivy / s"scalajs-ember-${module}_sjs1_3" / emberV / "srcs" / s"scalajs-ember-${module}_sjs1_3-sources.jar"
+        require(jar.isFile, s"$jar is missing: publishLocal scalajs-ember $emberV first")
+        IO.unzip(jar, out / module, new SimpleFilter(_.endsWith(".scala"))).toSeq
+      }
+    }.taskValue)
+  )
+  .jsPlatform(
+    scalaVersions = Seq(scalaV),
+    settings = Seq(libraryDependencies ++= Seq("com.anjunar" %% "scalajs-ember-markdown" % emberV, scalaJavaTime))
   )
 
 /** WebAssembly with JSPI, an ES module (`main.mjs`), as Scala EE Servlet and the ORM link their Node.js programs. */
@@ -64,48 +83,47 @@ lazy val wasmLinking = Seq(
     .withWasmFeatures(_.withUseJSPI(true)))
 )
 
-lazy val backend = project
+/** The server. Common code in `src/main/scala`; what differs per platform in `scalajs` (Node.js: node-postgres,
+  * node:crypto, node:net, the pages' module) and `scalajvm` (the JVM and its native image: pgJDBC, the JDK).
+  */
+lazy val backend = projectMatrix
   .in(file("backend"))
+  .withId("backend")
   .dependsOn(model)
-  .enablePlugins(ScalaJSPlugin, ScalaEeCdiPlugin)
+  .enablePlugins(ScalaEeCdiPlugin)
   .settings(
     name            := "scala-ee-blog-backend",
     reflectionScope := ReflectionScope.Annotated,
     cdiApplication  := true,
     libraryDependencies ++= Seq(
-      ee("scala-ee-servlet"),
-      ee("scala-ee-servlet-cdi"),
-      ee("scala-ee-jax-rs"),
-      ee("scala-ee-jax-rs-cdi"),
-      ee("scala-ee-jax-rs-servlet"),
-      ee("scala-ee-jax-rs-json-mapper"),
-      ee("scala-ee-json-mapper-cdi"),
-      ee("scala-ee-json-mapper-time"),
-      ee("scala-ee-json-mapper-validation-cdi"),
-      ee("scala-ee-validation-cdi"),
-      ee("scala-ee-orm-core"),
-      ee("scala-ee-orm-node"),
-      ee("scala-ee-orm-cdi"),
-      ee("scala-ee-orm-rs"),
-      ee("scala-ee-orm-rs-json"),
-      ee("scala-ee-orm-json-mapper"),
-      ee("scala-ee-orm-validation"),
-      ee("scala-ee-orm-ddl"),
-      ee("scala-ee-security"),
-      ee("scala-ee-security-cdi"),
-      ee("scala-ee-mail"),
-      ee("scala-ee-mail-smtp"),
-      secureRandom,
-      munit
-    ),
-    Compile / mainClass := Some("com.anjunar.blog.server.ServerMain"),
-    wasmLinking
+      "scala-ee-servlet", "scala-ee-servlet-cdi", "scala-ee-jax-rs", "scala-ee-jax-rs-cdi", "scala-ee-jax-rs-servlet",
+      "scala-ee-jax-rs-json-mapper", "scala-ee-json-mapper-cdi", "scala-ee-json-mapper-time",
+      "scala-ee-json-mapper-validation-cdi", "scala-ee-validation-cdi", "scala-ee-orm-core", "scala-ee-orm-cdi",
+      "scala-ee-orm-rs", "scala-ee-orm-rs-json", "scala-ee-orm-json-mapper", "scala-ee-orm-validation",
+      "scala-ee-orm-ddl", "scala-ee-security", "scala-ee-security-cdi", "scala-ee-mail", "scala-ee-mail-smtp"
+    ).map(name => "com.anjunar" %% name % scalaEeV) :+ munit,
+    Compile / mainClass := Some("com.anjunar.blog.server.ServerMain")
+  )
+  .jvmPlatform(
+    scalaVersions = Seq(scalaV),
+    settings = Seq(
+      libraryDependencies ++= Seq(
+        "com.anjunar"    %% "scala-ee-orm-jdbc" % scalaEeV,
+        "org.postgresql"  % "postgresql"        % "42.7.13"
+      ),
+      run / fork := true
+    )
+  )
+  .jsPlatform(
+    scalaVersions = Seq(scalaV),
+    settings = Seq(libraryDependencies ++= Seq("com.anjunar" %% "scala-ee-orm-node" % scalaEeV, secureRandom)) ++
+      wasmLinking
   )
 
 /** The pages: one module for the browser's bundle and the server's rendering. */
 lazy val frontend = project
   .in(file("frontend"))
-  .dependsOn(model)
+  .dependsOn(model.js(scalaV))
   .enablePlugins(ScalaJSPlugin, ScalaEeReflectionPlugin)
   .settings(
     name            := "scala-ee-blog-frontend",
@@ -149,12 +167,12 @@ lazy val client = project
 lazy val assets = taskKey[File]("Links server, pages and client and copies them under target/.")
 assets / aggregate := false
 assets := Def.uncached {
-  val _      = (backend / Compile / fastLinkJS).value
+  val _      = (backend.js(scalaV) / Compile / fastLinkJS).value
   val _      = (frontend / Compile / fastLinkJS).value
   val _      = (client / Compile / fastLinkJS).value
   val base   = (LocalRootProject / baseDirectory).value
   val out    = base / "target" / "app"
-  val server = (backend / Compile / fastLinkJS / scalaJSLinkerOutputDirectory).value
+  val server = (backend.js(scalaV) / Compile / fastLinkJS / scalaJSLinkerOutputDirectory).value
   val ssr    = (frontend / Compile / fastLinkJS / scalaJSLinkerOutputDirectory).value
   val web    = (client / Compile / fastLinkJS / scalaJSLinkerOutputDirectory).value
   IO.delete(out)
@@ -167,5 +185,16 @@ assets := Def.uncached {
   require(iconFont.isFile, "Run npm ci before building the assets.")
   IO.copyFile(iconFont, out / "web" / "material-icons.woff2")
   IO.copyFile(iconFont.getParentFile.getParentFile / "LICENSE", out / "web" / "material-icons-LICENSE.txt")
+  out
+}
+
+/** The JVM server's class path (`target/app-jvm/classpath.txt`), for `java -cp` and for GraalVM's native-image. */
+lazy val jvmClasspath = taskKey[File]("Writes the JVM server's runtime class path to target/app-jvm/classpath.txt.")
+jvmClasspath / aggregate := false
+jvmClasspath := Def.uncached {
+  val converter = fileConverter.value
+  val entries   = (backend.jvm(scalaV) / Runtime / fullClasspath).value.map(a => converter.toPath(a.data).toAbsolutePath.toString)
+  val out       = (LocalRootProject / baseDirectory).value / "target" / "app-jvm" / "classpath.txt"
+  IO.write(out, entries.mkString(java.io.File.pathSeparator))
   out
 }

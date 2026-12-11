@@ -43,3 +43,12 @@ object ServerMain:
       js.Dynamic.global.process.exit(1)
       ()
     done.`catch`[Unit](failed)
+
+/** Node.js's own setting: Servlet's engine serves requests in direct style, so that a request waits for PostgreSQL as
+  * if it blocked while the event loop serves the others.
+  */
+@com.anjunar.scalaee.cdi.inject.Singleton
+class NodeProducers:
+  @com.anjunar.scalaee.cdi.inject.Produces
+  def directStyle(): com.anjunar.scalaee.servlet.cdi.HttpServerCustomizer =
+    builder => builder.setOption(com.anjunar.scalaee.http.ServerOptions.DirectStyle, true)

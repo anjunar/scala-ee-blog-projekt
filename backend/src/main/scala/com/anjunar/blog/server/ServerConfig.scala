@@ -1,6 +1,6 @@
 package com.anjunar.blog.server
 
-import scala.scalajs.js
+import com.anjunar.blog.server.platform.Env
 
 /** The server's settings, from the environment (the original's environment variables where it had them):
   *
@@ -39,10 +39,7 @@ final case class MailConfig(
 
 object ServerConfig:
 
-  def env(name: String): Option[String] =
-    val value = js.Dynamic.global.process.env.selectDynamic(name)
-    if js.isUndefined(value) || value == null then None
-    else Option(value.asInstanceOf[String]).map(_.trim).filter(_.nonEmpty)
+  def env(name: String): Option[String] = Env.get(name)
 
   def load(): ServerConfig =
     val host = env("BLOG_HOST").getOrElse("127.0.0.1")

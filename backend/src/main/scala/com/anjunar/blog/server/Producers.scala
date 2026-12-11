@@ -1,12 +1,11 @@
 package com.anjunar.blog.server
 
 import com.anjunar.scalaee.cdi.inject.{Disposes, Produces, Singleton}
-import com.anjunar.scalaee.http.ServerOptions
 import com.anjunar.scalaee.orm.{Database, Root, SessionScope, SessionScopes}
 import com.anjunar.scalaee.orm.ddl.{DdlManager, MigrationOptions, MigrationStatus}
-import com.anjunar.scalaee.orm.node.NodePgSource
 import com.anjunar.scalaee.reflection.{ClassDescriptor, ClassKind, Reflection}
-import com.anjunar.scalaee.servlet.cdi.{HttpServerCustomizer, ServerStartup}
+import com.anjunar.scalaee.servlet.cdi.ServerStartup
+import com.anjunar.blog.server.platform.DatabaseSource
 
 /** The server's beans: settings, the database (node-postgres, its schema migrated by the ORM's DDL manager at the
   * first use), the session scope (no tenants, English as the ORM's locale), and Servlet's automatic start in direct
@@ -22,7 +21,7 @@ class Producers:
   @Produces
   @Singleton
   def database(config: ServerConfig): Database =
-    val database = new Database(NodePgSource(config.databaseUrl, max = 8))
+    val database = new Database(DatabaseSource.open(config.databaseUrl))
     try
       Schema.migrate(database)
       database
@@ -39,9 +38,6 @@ class Producers:
 
   @Produces
   def startup(config: ServerConfig): ServerStartup = ServerStartup(host = config.host, port = config.port)
-
-  @Produces
-  def directStyle(): HttpServerCustomizer = builder => builder.setOption(ServerOptions.DirectStyle, true)
 
 /** The tables of every root the model describes, created or changed by the ORM's DDL manager. A change that would
   * lose data waits for an approval in `BLOG_SCHEMA_APPROVALS` (comma separated).

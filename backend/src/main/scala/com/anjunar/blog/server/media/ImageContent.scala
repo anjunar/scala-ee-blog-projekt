@@ -2,20 +2,12 @@ package com.anjunar.blog.server.media
 
 import java.io.ByteArrayOutputStream
 
-import scala.scalajs.js
-import scala.scalajs.js.annotation.JSImport
-import scala.scalajs.js.typedarray.Uint8Array
 import scala.util.control.NonFatal
 
 import com.anjunar.blog.server.ApiProblems
-import com.anjunar.blog.server.platform.Bytes
+import com.anjunar.blog.server.platform.Inflate
 
 final case class DecodedImage(contentType: String, width: Int, height: Int, bytes: Array[Byte])
-
-@js.native
-@JSImport("node:zlib", JSImport.Namespace)
-private object NodeZlib extends js.Object:
-  def inflateSync(buffer: Uint8Array, options: js.Object): Uint8Array = js.native
 
 /** An uploaded image, checked and stripped (the original's `ImageContent`). The original decoded the pixels with
   * `javax.imageio` and wrote them again; on Node.js without a Java library this reads the file's structure in Scala
@@ -132,7 +124,7 @@ object ImageContent:
       if dataState == 0 || (color == 3 && !palette) then invalid()
       val expected = rawSize(width, height, depth, color, interlace)
       val inflated =
-        try NodeZlib.inflateSync(Bytes.toUint8(idat.toByteArray), js.Dynamic.literal(maxOutputLength = (expected + 1).toDouble).asInstanceOf[js.Object])
+        try Inflate(idat.toByteArray, expected + 1)
         catch case _: Throwable => invalid()
       if inflated.length != expected then invalid()
       DecodedImage("image/png", width, height, out.toByteArray)
