@@ -1,0 +1,12 @@
+{
+  "name": "scala-ee-blog-projekt",
+  "private": true,
+  "type": "module",
+  "description": "Scala EE Blog on Node.js: the server is Scala linked to WebAssembly; node-postgres is the database's wire protocol (the ORM's Node.js driver)",
+  "scripts": {
+    "start": "node --stack-size=4096 target/app/server/main.mjs"
+  },
+  "dependencies": {
+    "pg": "^8.23.1"
+  }
+}
