@@ -26,6 +26,10 @@ text editor scalajs-ember 2.0.
 sbt 2.1.2, JDK 25, Node.js 26 and a PostgreSQL. The family's 1.1.0-SNAPSHOT and scalajs-ember 2.0.0-SNAPSHOT come from
 the local Ivy repository (`sbt publishAllLocal` in their repositories).
 
+> [!NOTE]
+> This code is on the family's 1.1 line, which is not on Maven Central yet. Until it is, the blog builds only beside the
+> family's own repositories.
+
 ```powershell
 npm ci
 sbt --server -batch assets
@@ -51,3 +55,7 @@ npm start
 
 The documentation's build `examples/blog` (repository `scala-ee-docs`) is a copy of this project with markers for the
 code the chapters show. After a change here, that copy is made again by hand.
+
+## Licence
+
+MIT ([LICENSE](LICENSE)).
