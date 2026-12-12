@@ -28,7 +28,8 @@ the local Ivy repository (`sbt publishAllLocal` in their repositories).
 
 > [!NOTE]
 > This code is on the family's 1.1 line, which is not on Maven Central yet. Until it is, the blog builds only beside the
-> family's own repositories.
+> family's own repositories. To start on the released 1.0 in a few minutes, use the template:
+> [`sbt new anjunar/scala-ee.g8`](https://github.com/anjunar/scala-ee.g8).
 
 ```powershell
 npm ci
