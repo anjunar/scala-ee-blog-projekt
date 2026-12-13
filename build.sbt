@@ -11,7 +11,7 @@
 import org.scalajs.linker.interface.{ESVersion, ModuleKind, OutputPatterns}
 
 lazy val scalaV   = "3.9.0"
-lazy val scalaEeV = "1.1.0-SNAPSHOT"
+lazy val scalaEeV = "1.1.0"
 lazy val emberV   = "2.0.0-SNAPSHOT"
 
 ThisBuild / organization := "com.anjunar"

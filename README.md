@@ -23,13 +23,12 @@ text editor scalajs-ember 2.0.
 
 ## Building and running
 
-sbt 2.1.2, JDK 25, Node.js 26 and a PostgreSQL. The family's 1.1.0-SNAPSHOT and scalajs-ember 2.0.0-SNAPSHOT come from
-the local Ivy repository (`sbt publishAllLocal` in their repositories).
+sbt 2.1.2, JDK 25, Node.js 26 and a PostgreSQL. The family's 1.1.0 comes from Maven Central.
 
 > [!NOTE]
-> This code is on the family's 1.1 line, which is not on Maven Central yet. Until it is, the blog builds only beside the
-> family's own repositories. To start on the released 1.0 in a few minutes, use the template:
-> [`sbt new anjunar/scala-ee.g8`](https://github.com/anjunar/scala-ee.g8).
+> The editor, scalajs-ember 2.0, is not released yet, and the build takes its 2.0.0-SNAPSHOT from the local Ivy
+> repository. Until it is released, the blog does not build from a fresh clone. To start in a few minutes, use the
+> template, which needs Maven Central only: [`sbt new anjunar/scala-ee.g8`](https://github.com/anjunar/scala-ee.g8).
 
 ```powershell
 npm ci
@@ -38,7 +37,8 @@ npm start
 ```
 
 `assets` links the Node.js server, the pages for the server's rendering and the browser's bundle under `target/app`;
-`npm start` runs the server on Node.js. It listens on 127.0.0.1:8095 and reads its settings from the environment:
+`npm start` runs the server on Node.js with the two paths in [`start.env`](start.env). It listens on 127.0.0.1:8095 and reads
+its other settings from the environment:
 
 | Variable | What it sets |
 |---|---|
