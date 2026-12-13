@@ -68,8 +68,27 @@ its other settings from the environment:
 | `BLOG_SMTP_HOST`, `BLOG_SMTP_PORT`, `BLOG_SMTP_MODE` | the SMTP relay; without a host, registration and password resets answer 503 |
 | `BLOG_PUBLIC_ORIGIN` | the origin that links in mails, feeds and the sitemap name |
 
-[`ServerConfig.scala`](backend/src/main/scala/com/anjunar/blog/server/ServerConfig.scala) lists every setting. `assetsRelease` links with the optimizer;
-`jvmClasspath` writes the JVM server's class path, from which `bench/native-image.ps1` builds the native image.
+[`ServerConfig.scala`](backend/src/main/scala/com/anjunar/blog/server/ServerConfig.scala) lists every setting. `assetsRelease` links with the optimizer.
+
+### On the JVM
+
+The same server starts on the JVM from the class path that `sbt jvmClasspath` writes. There the browser alone renders the
+pages, and `BLOG_WEB_ROOT` names its files. After `sbt assets`, in PowerShell:
+
+```powershell
+sbt jvmClasspath
+$env:BLOG_WEB_ROOT = "target/app/web"
+java -cp (Get-Content target/app-jvm/classpath.txt -Raw).Trim() com.anjunar.blog.server.ServerMain
+```
+
+and in a Unix shell:
+
+```sh
+sbt jvmClasspath
+BLOG_WEB_ROOT=target/app/web java -cp "$(cat target/app-jvm/classpath.txt)" com.anjunar.blog.server.ServerMain
+```
+
+`bench/native-image.ps1` builds the native image from the same class path.
 [`bench/README.md`](bench/README.md) has the measurements of the three platforms.
 
 ## The copy in the documentation
