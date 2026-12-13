@@ -23,12 +23,11 @@ text editor scalajs-ember 2.0.
 
 ## Building and running
 
-sbt 2.1.2, JDK 25, Node.js 26 and a PostgreSQL. The family's 1.1.0 comes from Maven Central.
+sbt 2.1.2, JDK 25, Node.js 26 and a PostgreSQL. The family's 1.1.0 and scalajs-ember 2.0.0 come from
+Maven Central.
 
-> [!NOTE]
-> The editor, scalajs-ember 2.0, is not released yet, and the build takes its 2.0.0-SNAPSHOT from the local Ivy
-> repository. Until it is released, the blog does not build from a fresh clone. To start in a few minutes, use the
-> template, which needs Maven Central only: [`sbt new anjunar/scala-ee.g8`](https://github.com/anjunar/scala-ee.g8).
+For a first application of your own, start smaller, with the template:
+[`sbt new anjunar/scala-ee.g8`](https://github.com/anjunar/scala-ee.g8).
 
 ```powershell
 npm ci
