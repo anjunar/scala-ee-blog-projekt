@@ -29,11 +29,32 @@ Maven Central.
 For a first application of your own, start smaller, with the template:
 [`sbt new anjunar/scala-ee.g8`](https://github.com/anjunar/scala-ee.g8).
 
+Create an empty database, for example with `createdb scala_ee_blog`; the server creates its tables at the first start.
+Name it, and the first administrator, in the environment; the password needs 15 characters at least. In PowerShell:
+
 ```powershell
+$env:BLOG_DATABASE_URL   = "postgres://user:password@127.0.0.1:5432/scala_ee_blog"
+$env:BLOG_ADMIN_EMAIL    = "admin@example.org"
+$env:BLOG_ADMIN_PASSWORD = "a long password of your own"
+```
+
+and in a Unix shell:
+
+```sh
+export BLOG_DATABASE_URL=postgres://user:password@127.0.0.1:5432/scala_ee_blog
+export BLOG_ADMIN_EMAIL=admin@example.org
+export BLOG_ADMIN_PASSWORD="a long password of your own"
+```
+
+Then build and start:
+
+```sh
 npm ci
-sbt --server -batch assets
+sbt assets
 npm start
 ```
+
+Open http://127.0.0.1:8095 and sign in under Account; Open editorial leads to the posts.
 
 `assets` links the Node.js server, the pages for the server's rendering and the browser's bundle under `target/app`;
 `npm start` runs the server on Node.js with the two paths in [`start.env`](start.env). It listens on 127.0.0.1:8095 and reads
