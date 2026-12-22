@@ -4,6 +4,7 @@ import com.anjunar.blog.model.{BlogPost, ContentFormat, Link}
 import com.anjunar.scalaee.property.{Property, Subscription}
 import com.anjunar.scalaee.ui.forms.ServerViolation
 import com.anjunar.scalaee.ui.rest.ServerViolations
+import com.anjunar.scalaee.validation.PropertyRef
 import java.util.UUID
 import scala.concurrent.{ExecutionContext, Future}
 import scala.util.{Failure, Success, Try}
@@ -20,21 +21,27 @@ final case class PostSnapshot(
     tagIds: Set[UUID],
     coverImageId: Option[UUID]
 ) {
-  def value(name: String): Option[Any] = name match {
-    case "slug"          => Some(slug)
-    case "title"         => Some(title)
-    case "content"       => Some(content)
-    case "contentFormat" => Some(contentFormat)
-    case "summary"       => Some(summary)
-    case "coverAlt"      => Some(coverAlt)
-    case "coverImage"    => Some(coverImageId)
-    case "author"        => Some(authorId)
-    case "tags"          => Some(tagIds)
-    case _               => None
-  }
+  /** The value of the post's member `name`, by which the server's answer names a field; none where it is no field here. */
+  def value(name: String): Option[Any] = PostSnapshot.fields.get(name).map(_(this))
 }
 
 object PostSnapshot {
+
+  /** The name of a member of `BlogPost`, read by the compiler: renaming the member does not leave a text behind. */
+  inline def nameOf(inline member: BlogPost => Any): String = PropertyRef.name[BlogPost, Any](member)
+
+  private val fields: Map[String, PostSnapshot => Any] = Map(
+    nameOf(_.slug)          -> (_.slug),
+    nameOf(_.title)         -> (_.title),
+    nameOf(_.content)       -> (_.content),
+    nameOf(_.contentFormat) -> (_.contentFormat),
+    nameOf(_.summary)       -> (_.summary),
+    nameOf(_.coverAlt)      -> (_.coverAlt),
+    nameOf(_.coverImage)    -> (_.coverImageId),
+    nameOf(_.author)        -> (_.authorId),
+    nameOf(_.tags)          -> (_.tagIds)
+  )
+
   def of(post: BlogPost): PostSnapshot = PostSnapshot(
     post.slug.get,
     post.title.get,
@@ -123,7 +130,7 @@ final class PostEditorActions(val post: BlogPost, api: BlogApi)(using ExecutionC
             violations.set(fields.filter(value => named(value).exists(name => submitted.value(name) == current.value(name))))
             generalError.set(fields.filter(named(_).isEmpty).map(_.message).mkString(" "))
             val status        = HttpFailure.status(error)
-            val fieldConflict = status == 409 && fields.exists(_.path == Seq("slug"))
+            val fieldConflict = status == 409 && fields.exists(_.path == Seq(PostSnapshot.nameOf(_.slug)))
             val retryable     = status == 400 || fieldConflict
             blocked.set(!retryable)
             notice.set(if (retryable) Invalid

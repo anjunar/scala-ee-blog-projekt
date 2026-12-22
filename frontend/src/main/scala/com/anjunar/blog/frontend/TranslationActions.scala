@@ -5,6 +5,7 @@ import com.anjunar.scalaee.orm.Ref
 import com.anjunar.scalaee.property.{Property, Subscription}
 import com.anjunar.scalaee.ui.forms.ServerViolation
 import com.anjunar.scalaee.ui.rest.ServerViolations
+import com.anjunar.scalaee.validation.PropertyRef
 import scala.concurrent.{ExecutionContext, Future}
 import scala.util.{Failure, Success, Try}
 
@@ -68,7 +69,11 @@ final class TranslationActions(post: BlogPost, val translation: BlogPostTranslat
             notice.set(if (dirty.get) SaveNotice.NewerEdits else SaveNotice.Saved)
           case Failure(error) =>
             val fields = ServerViolations.of(error).getOrElse(Seq.empty)
-            val names  = Seq("title", "summary", "content")
+            val names  = Seq(
+              PropertyRef.name[BlogPostTranslation, Any](_.title),
+              PropertyRef.name[BlogPostTranslation, Any](_.summary),
+              PropertyRef.name[BlogPostTranslation, Any](_.content)
+            )
             def index(violation: ServerViolation): Int = violation.path match {
               case Seq(name: String) => names.indexOf(name)
               case _                 => -1
