@@ -8,12 +8,21 @@ import com.anjunar.blog.server.ServerConfig
 import com.anjunar.blog.server.platform.Files
 import com.anjunar.scalaee.cdi.context.ApplicationScoped
 import com.anjunar.scalaee.cdi.inject.{Inject, Singleton}
+import com.anjunar.scalaee.http.ResourceManager
 import com.anjunar.scalaee.orm.{Database, Session}
 import com.anjunar.scalaee.servlet.annotation.WebServlet
+import com.anjunar.scalaee.servlet.cdi.DeploymentCustomizer
+import com.anjunar.scalaee.servlet.container.DeploymentInfo
 import com.anjunar.scalaee.servlet.http.{HttpServlet, HttpServletRequest, HttpServletResponse}
 
 /** A page the server rendered: its HTML and status. */
 final case class RenderedPage(html: String, status: Int)
+
+/** `BLOG_WEB_ROOT`, the directory of the browser's files, as the deployment's static resources. */
+@Singleton
+class WebRoot @Inject() (config: ServerConfig) extends DeploymentCustomizer:
+  override def customize(deployment: DeploymentInfo): Unit =
+    config.webRoot.foreach(root => deployment.setResourceManager(ResourceManager.directory(root)))
 
 /** Everything outside `/service` (the original's `FrontendHandler`): the browser's files, the pages (rendered on the
   * server where they are public), redirects, and the discovery documents under their public names.
@@ -74,8 +83,11 @@ class SiteServlet @Inject() (config: ServerConfig, database: Database, renderer:
       if !Files.isFile(target) then
         empty(response, 404, noindex = true)
       else
+        // The container's default servlet sends it (WebRoot): the engine's way for files, with validators, so that a
+        // browser that has the file already gets 304.
         response.setHeader("Cache-Control", "no-cache")
-        send(response, 200, contentType(path), Files.read(target), head)
+        response.setHeader("X-Content-Type-Options", "nosniff")
+        request.servletContext.getNamedDispatcher("default").get.forward(request, response)
     else if !privatePage && renderer.available then
       val url = path + request.queryString.filter(_.nonEmpty).fold("")("?" + _)
       val page =
@@ -97,14 +109,6 @@ class SiteServlet @Inject() (config: ServerConfig, database: Database, renderer:
       response.setHeader("Referrer-Policy", "no-referrer")
       response.setHeader("X-Robots-Tag", "noindex")
       send(response, 200, "text/html; charset=UTF-8", shell.getBytes(UTF_8), head)
-
-  private def contentType(path: String): String = path.substring(path.lastIndexOf('.') + 1) match
-    case "mjs" | "js" => "text/javascript; charset=UTF-8"
-    case "css"        => "text/css; charset=UTF-8"
-    case "map"        => "application/json; charset=UTF-8"
-    case "woff2"      => "font/woff2"
-    case "wasm"       => "application/wasm"
-    case _            => "text/plain; charset=UTF-8"
 
   private def empty(response: HttpServletResponse, status: Int, noindex: Boolean = false): Unit =
     response.status = status
