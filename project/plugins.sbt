@@ -3,5 +3,7 @@ addSbtPlugin("org.scala-js" % "sbt-scalajs" % "1.23.0")
 // the family looks at.
 addSbtPlugin("com.anjunar" % "sbt-scala-ee-cdi" % "1.1.0")
 addSbtPlugin("com.anjunar" % "sbt-scala-ee-reflection" % "1.1.0")
+// The ORM's plug-in checks the mapping of the entities at build time (ormValidate).
+addSbtPlugin("com.anjunar" % "sbt-scala-ee-orm" % "1.1.0")
 // Scala EE UI's rule set ScalaEeUi, which carried the original's scalajs-ui pages over (docs/guide/migrating-from-scalajs-ui.md).
 addSbtPlugin("ch.epfl.scala" % "sbt-scalafix" % "0.14.9")

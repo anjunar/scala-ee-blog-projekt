@@ -96,7 +96,7 @@ lazy val backend = projectMatrix
   .in(file("backend"))
   .withId("backend")
   .dependsOn(model)
-  .enablePlugins(ScalaEeCdiPlugin)
+  .enablePlugins(ScalaEeCdiPlugin, ScalaEeOrmPlugin)
   .settings(
     name            := "scala-ee-blog-backend",
     reflectionScope := ReflectionScope.Annotated,
@@ -117,7 +117,13 @@ lazy val backend = projectMatrix
         "com.anjunar"    %% "scala-ee-orm-jdbc" % scalaEeV,
         "org.postgresql"  % "postgresql"        % "42.7.13"
       ),
-      run / fork := true
+      run / fork := true,
+      // ormValidate checks the mapping of the model's entities without a database before the tests, run and package, so
+      // that a name in an annotation such as @Unique that no member has stops the build and not the server's start. The
+      // plug-in's 1.1 does it only where a build asks, and on the JVM alone; 1.2 does it by itself on both platforms.
+      ormValidateOn   := Set("test", "package"),
+      Test / testFull := Def.uncached((Test / testFull).dependsOn(ormValidate).value),
+      Compile / run   := (Compile / run).dependsOn(ormValidate).evaluated
     )
   )
   .jsPlatform(
@@ -169,13 +175,15 @@ lazy val client = project
 
 /** The server program and the browser's assets under target/app/: server/ (main.mjs + wasm), web/ (the client's
   * bundle, styles, fonts), ssr/ (the pages for the server's rendering). `assets` links for development (fastLinkJS),
-  * `assetsRelease` with the optimizer (fullLinkJS), as for a measurement or a release.
+  * `assetsRelease` with the optimizer (fullLinkJS), as for a measurement or a release. Both check the mapping first
+  * (`ormValidate`, on the JVM's classes of the model), since `npm start` starts what they write.
   */
 lazy val assets        = taskKey[File]("Links server, pages and client (fastLinkJS) and copies them under target/app.")
 lazy val assetsRelease = taskKey[File]("Links server, pages and client (fullLinkJS) and copies them under target/app.")
 assets / aggregate        := false
 assetsRelease / aggregate := false
 assets := Def.uncached {
+  val _ = (backend.jvm(scalaV) / ormValidate).value
   val _ = (backend.js(scalaV) / Compile / fastLinkJS).value
   val _ = (frontend / Compile / fastLinkJS).value
   val _ = (client / Compile / fastLinkJS).value
@@ -188,6 +196,7 @@ assets := Def.uncached {
   )
 }
 assetsRelease := Def.uncached {
+  val _ = (backend.jvm(scalaV) / ormValidate).value
   val _ = (backend.js(scalaV) / Compile / fullLinkJS).value
   val _ = (frontend / Compile / fullLinkJS).value
   val _ = (client / Compile / fullLinkJS).value
@@ -215,10 +224,13 @@ def copyAssets(base: File, server: File, ssr: File, web: File, resources: File):
   out
 }
 
-/** The JVM server's class path (`target/app-jvm/classpath.txt`), for `java -cp` and for GraalVM's native-image. */
+/** The JVM server's class path (`target/app-jvm/classpath.txt`), for `java -cp` and for GraalVM's native-image, after
+  * the check of the mapping.
+  */
 lazy val jvmClasspath = taskKey[File]("Writes the JVM server's runtime class path to target/app-jvm/classpath.txt.")
 jvmClasspath / aggregate := false
 jvmClasspath := Def.uncached {
+  val _         = (backend.jvm(scalaV) / ormValidate).value
   val converter = fileConverter.value
   val entries   = (backend.jvm(scalaV) / Runtime / fullClasspath).value.map(a => converter.toPath(a.data).toAbsolutePath.toString)
   val out       = (LocalRootProject / baseDirectory).value / "target" / "app-jvm" / "classpath.txt"

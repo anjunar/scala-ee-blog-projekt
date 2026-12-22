@@ -56,6 +56,9 @@ npm start
 
 Open http://127.0.0.1:8095 and sign in under Account; Open editorial leads to the posts.
 
+`sbt assets` first checks the mapping of the entities, without a database (`ormValidate`): a name in an annotation such as
+`@Unique` that no member has stops the build. The tests, `run` and `package` of `backend` on the JVM do the same.
+
 `assets` links the Node.js server, the pages for the server's rendering and the browser's bundle under `target/app`;
 `npm start` runs the server on Node.js with the two paths in [`start.env`](start.env). It listens on 127.0.0.1:8095 and reads
 its other settings from the environment:
